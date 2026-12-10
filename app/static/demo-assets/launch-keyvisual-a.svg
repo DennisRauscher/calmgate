@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#1A2229"/>
+  <g stroke="#2C3843" stroke-width="1">
+    <line x1="0" y1="72" x2="640" y2="72"/><line x1="0" y1="144" x2="640" y2="144"/>
+    <line x1="0" y1="216" x2="640" y2="216"/><line x1="0" y1="288" x2="640" y2="288"/>
+    <line x1="128" y1="0" x2="128" y2="360"/><line x1="256" y1="0" x2="256" y2="360"/>
+    <line x1="384" y1="0" x2="384" y2="360"/><line x1="512" y1="0" x2="512" y2="360"/>
+  </g>
+  <rect x="44" y="42" width="112" height="24" rx="4" fill="#26323D" stroke="#3B4A58"/>
+  <text x="60" y="58" fill="#E8872A" font-family="monospace" font-size="11" font-weight="700">VISUAL A · DARK</text>
+  <circle cx="492" cy="180" r="88" fill="#222E38" stroke="#E8872A" stroke-width="2" stroke-dasharray="6 6"/>
+  <circle cx="492" cy="180" r="46" fill="#E8872A" fill-opacity="0.14" stroke="#E8872A" stroke-width="2"/>
+  <circle cx="492" cy="180" r="10" fill="#E8872A"/>
+  <text x="44" y="156" fill="#EDF1F5" font-family="sans-serif" font-size="30" font-weight="700">CalmGate v1.2</text>
+  <text x="44" y="192" fill="#9FB0BF" font-family="sans-serif" font-size="16">Zero-Trust Approval Gate für KI-Agents.</text>
+  <text x="44" y="218" fill="#9FB0BF" font-family="sans-serif" font-size="16">Ed25519 signiert. Self-hosted in 60s.</text>
+  <rect x="44" y="262" width="170" height="36" rx="8" fill="#E8872A"/>
+  <text x="68" y="285" fill="#1A2229" font-family="sans-serif" font-size="13" font-weight="700">OPEN SOURCE DEMO</text>
+</svg>

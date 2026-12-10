@@ -1,0 +1,66 @@
+{
+  "name": "CalmGate Demo 3: Propose-Action Guard + Anti-TOCTOU Verify",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-3",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://calmgate:3080/v1/approvals",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-API-Key", "value": "hg_demo_dev_key_change_me" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"accounting.approve_invoice\",\n  \"source\": \"n8n:03_propose_action_guard\",\n  \"requester\": \"datev-agent@acme.de\",\n  \"agent_summary\": \"Agent nutzt ausschließlich propose_action (kein direkter ERP-Zugriff).\",\n  \"resume_url\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'http://n8n:5678') }}\",\n  \"payload\": {\n    \"vendor\": \"Hetzner Online GmbH\",\n    \"invoice_number\": \"HETZ-2026-9901\",\n    \"amount_eur\": 119.00,\n    \"cost_center\": \"IT-INFRA\",\n    \"due_date\": \"2026-12-30\"\n  }\n}"
+      },
+      "id": "http-3a",
+      "name": "Propose Action to CalmGate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": { "responseMode": "lastNode" }
+      },
+      "id": "wait-3",
+      "name": "Wait for Signed Approval Token",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [680, 300],
+      "webhookId": "calmgate-propose-wait"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://calmgate:3080/v1/approvals/verify-token",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"token\": \"{{ $json.body.approval_token }}\",\n  \"payload\": {{ JSON.stringify($json.body.payload) }}\n}"
+      },
+      "id": "http-3b",
+      "name": "Verify Anti-TOCTOU Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": { "main": [[{ "node": "Propose Action to CalmGate", "type": "main", "index": 0 }]] },
+    "Propose Action to CalmGate": { "main": [[{ "node": "Wait for Signed Approval Token", "type": "main", "index": 0 }]] },
+    "Wait for Signed Approval Token": { "main": [[{ "node": "Verify Anti-TOCTOU Token", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

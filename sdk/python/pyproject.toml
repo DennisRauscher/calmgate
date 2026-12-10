@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "calmgate-sdk"
+version = "1.1.0"
+description = "Zero-dependency Python SDK and @gate.guard decorator for CalmGate."
+readme = "../../README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+authors = [{ name = "Dennis Rauscher" }]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["calmgate_sdk*"]

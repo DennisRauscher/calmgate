@@ -1,0 +1,32 @@
+{
+  "name": "n8n-nodes-calmgate",
+  "version": "1.1.0",
+  "description": "n8n Community Node for CalmGate — Human-in-the-Loop approval gates, multi-step editorial pipelines, and Ed25519 token verification.",
+  "keywords": [
+    "n8n-community-node-package",
+    "calmgate",
+    "human-in-the-loop",
+    "approval",
+    "ai-agents"
+  ],
+  "license": "Apache-2.0",
+  "main": "dist/nodes/CalmGate/CalmGate.node.js",
+  "scripts": {
+    "build": "tsc"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/CalmGateApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/CalmGate/CalmGate.node.js"
+    ]
+  },
+  "peerDependencies": {
+    "n8n-workflow": ">=1.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0"
+  }
+}

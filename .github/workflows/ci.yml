@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-check:
+    name: Python Backend & Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt httpx
+
+      - name: Compile Python sources
+        run: python -m compileall -q app sdk/python examples
+
+      - name: Validate policy.yaml & FastAPI app smoke test
+        env:
+          CALMGATE_MODE: demo
+          CALMGATE_SEED_DEMO: "true"
+        run: |
+          python - <<'PY'
+          import yaml
+          from pathlib import Path
+          from fastapi.testclient import TestClient
+          from app.main import app
+
+          policy = yaml.safe_load(Path("policy.yaml").read_text(encoding="utf-8"))
+          assert isinstance(policy, dict) and policy.get("rules"), "policy.yaml must define rules"
+
+          with TestClient(app) as client:
+              r_ui = client.get("/")
+              assert r_ui.status_code == 200, f"UI returned {r_ui.status_code}"
+              r_list = client.get("/v1/approvals")
+              assert r_list.status_code == 200, f"Approvals returned {r_list.status_code}"
+              r_audit = client.get("/v1/audit/verify")
+              assert r_audit.status_code == 200 and r_audit.json().get("valid") is True
+              print("CalmGate smoke test PASSED:", len(r_list.json().get("items", [])), "items")
+          PY
+
+  typescript-sdk:
+    name: TypeScript SDK Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: sdk/typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install
+      - run: npm run build
+
+  docker-build-test:
+    name: Docker Image Build & Trivy Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build local Docker image
+        run: docker build -t calmgate:ci-test .
+      - name: Run Trivy vulnerability scanner (CRITICAL/HIGH)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: calmgate:ci-test
+          format: table
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: CRITICAL,HIGH

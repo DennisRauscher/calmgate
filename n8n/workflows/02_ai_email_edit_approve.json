@@ -1,0 +1,69 @@
+{
+  "name": "CalmGate Demo 2: VIP Email (Edit & Approve + Guidance Loop)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-2",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://calmgate:3080/v1/approvals",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-API-Key", "value": "hg_demo_dev_key_change_me" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"email.send_external\",\n  \"source\": \"n8n:02_ai_email_edit_approve\",\n  \"requester\": \"support-agent@acme.de\",\n  \"agent_summary\": \"KI-Antwort auf VIP-Reklamation — Betreff & Text editierbar, Empfänger gesperrt.\",\n  \"resume_url\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'http://n8n:5678') }}\",\n  \"payload\": {\n    \"to\": \"ceo@vip-kunde.de\",\n    \"crm_account\": \"VIP Kunde AG\",\n    \"subject\": \"Update zu Ihrer Bestellung #5520\",\n    \"body\": \"Hallo Herr Schmidt,\\n\\nwir entschuldigen uns für die Verzögerung und erstatten 10%.\\n\\nBeste Grüße\"\n  }\n}"
+      },
+      "id": "http-2",
+      "name": "Send Draft to CalmGate",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": { "responseMode": "lastNode" }
+      },
+      "id": "wait-2",
+      "name": "Wait for Edit / Approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [700, 300],
+      "webhookId": "calmgate-email-wait"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "decision", "value": "={{ $json.body.decision }}" },
+            { "name": "final_subject", "value": "={{ $json.body.payload.subject }}" },
+            { "name": "final_body", "value": "={{ $json.body.payload.body }}" },
+            { "name": "guidance_if_revise", "value": "={{ $json.body.guidance || '' }}" }
+          ]
+        }
+      },
+      "id": "set-2",
+      "name": "Use Approved/Edited Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [960, 300]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": { "main": [[{ "node": "Send Draft to CalmGate", "type": "main", "index": 0 }]] },
+    "Send Draft to CalmGate": { "main": [[{ "node": "Wait for Edit / Approval", "type": "main", "index": 0 }]] },
+    "Wait for Edit / Approval": { "main": [[{ "node": "Use Approved/Edited Payload", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

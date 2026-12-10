@@ -1,0 +1,105 @@
+{
+  "name": "CalmGate Demo 1: Stripe Refund (Step-Up OTP & Wait Resume)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-1",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://calmgate:3080/v1/approvals",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "X-API-Key", "value": "hg_demo_dev_key_change_me" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"action\": \"stripe.refund\",\n  \"source\": \"n8n:01_stripe_refund_hitl\",\n  \"requester\": \"billing-agent@acme.de\",\n  \"agent_summary\": \"Kunde bittet um Erstattung wegen doppelter Abbuchung.\",\n  \"resume_url\": \"{{ $execution.resumeUrl.replace('http://localhost:5678', 'http://n8n:5678') }}\",\n  \"payload\": {\n    \"customer_name\": \"Beispiel Kunde GmbH\",\n    \"amount_eur\": 750,\n    \"currency\": \"EUR\",\n    \"invoice_id\": \"INV-2026-9001\",\n    \"reason\": \"Duplicate charge reported\"\n  }\n}"
+      },
+      "id": "http-1",
+      "name": "Request CalmGate Approval",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "wait-1",
+      "name": "Wait for Human Decision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [700, 300],
+      "webhookId": "calmgate-refund-wait"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.body.approved }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "if-1",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [940, 300]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "result", "value": "=Stripe Refund €{{ $json.body.payload.amount_eur }} EXECUTED (approver: {{ $json.body.approver }})" }
+          ]
+        }
+      },
+      "id": "set-ok",
+      "name": "Execute Stripe Refund",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1180, 200]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            { "name": "result", "value": "=Refund BLOCKED ({{ $json.body.decision }}) by {{ $json.body.approver }}" }
+          ]
+        }
+      },
+      "id": "set-deny",
+      "name": "Abort & Log Denial",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [1180, 400]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": { "main": [[{ "node": "Request CalmGate Approval", "type": "main", "index": 0 }]] },
+    "Request CalmGate Approval": { "main": [[{ "node": "Wait for Human Decision", "type": "main", "index": 0 }]] },
+    "Wait for Human Decision": { "main": [[{ "node": "Approved?", "type": "main", "index": 0 }]] },
+    "Approved?": {
+      "main": [
+        [{ "node": "Execute Stripe Refund", "type": "main", "index": 0 }],
+        [{ "node": "Abort & Log Denial", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" }
+}

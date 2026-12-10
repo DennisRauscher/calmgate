@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create GitHub Release with Auto-Generated Notes
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          body: |
+            ## Quickstart with Docker (Multi-Arch `amd64` + `arm64`)
+
+            ```bash
+            docker run -d --name calmgate -p 3080:3080 \
+              -e CALMGATE_MODE=demo \
+              ghcr.io/${{ github.repository }}:${{ github.ref_name }}
+            ```
+
+            Open **CalmGate** at `http://localhost:3080`.

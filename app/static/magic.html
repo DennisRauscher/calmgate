@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalmGate — Freigabe bestätigen</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/motion.css" />
+  <script src="/static/icons.js"></script>
+  <script src="/static/presenter.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+      background-color: #EDF1F5;
+      color: #1A2229;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+  <main class="hg-rise w-full max-w-lg rounded-2xl border border-[#CFD8E2] bg-white overflow-hidden">
+    <header class="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <img src="/static/logo.svg" alt="CalmGate" class="w-8 h-8 rounded-lg" />
+        <div>
+          <div class="text-sm font-semibold text-[#1A2229]">Acme GmbH · Freigabe</div>
+          <div class="mono text-[10px] text-[#6B7B8A]">ZERO-LOGIN MAGIC LINK · POST-GESICHERT</div>
+        </div>
+      </div>
+      <span id="risk-slot"></span>
+    </header>
+
+    <div id="content" class="p-5 space-y-4">
+      <p class="text-sm text-[#6B7B8A]">Lade Freigabe-Details…</p>
+    </div>
+
+    <footer class="px-5 py-3 border-t border-[#E2E8F0] bg-[#F8FAFC] text-[11px] text-[#7A8A99] flex items-center justify-between">
+      <span>Powered by CalmGate</span>
+      <span class="mono text-[10px]">ED25519 SIGNED · NO GET-APPROVE</span>
+    </footer>
+  </main>
+
+  <script>
+    const token = location.pathname.split('/').pop();
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    async function load() {
+      const r = await fetch(`/v1/magic/${encodeURIComponent(token)}`);
+      const box = document.getElementById('content');
+      if (!r.ok) {
+        box.innerHTML = '<div class="text-[#B43C2F] text-sm">Dieser Freigabe-Link ist ungültig oder abgelaufen.</div>';
+        return;
+      }
+      const item = await r.json();
+      const riskColors = {
+        high: 'bg-[#FCEEEB] text-[#B43C2F] border-[#EEBCB5]',
+        medium: 'bg-[#FEF5E7] text-[#B45309] border-[#F2CE9B]',
+        low: 'bg-[#EBF5F0] text-[#2B6B4F] border-[#B8DEC9]'
+      };
+      document.getElementById('risk-slot').innerHTML =
+        `<span class="mono px-2 py-0.5 rounded text-[10px] font-semibold border ${riskColors[item.risk_level] || ''}">${esc(item.risk_level.toUpperCase())}</span>`;
+
+      if (item.status !== 'pending') {
+        box.innerHTML = `
+          <div class="rounded-xl border border-[#D2DCE5] bg-[#F5F8FA] p-5 text-center space-y-1.5">
+            <div class="text-base font-bold text-[#1A2229]">Bereits entschieden: ${esc(item.status)}</div>
+            <p class="text-xs text-[#5C6B78]">Entschieden von ${esc(item.approver)} · Idempotency-Lock aktiv.</p>
+          </div>`;
+        return;
+      }
+
+      const info = hgDescribe(item);
+      const toneBox = {
+        red: 'bg-[#FCEEEB] border-[#EEBCB5] text-[#8F281D]',
+        amber: 'bg-[#FEF5E7] border-[#F2CE9B] text-[#8C4A0B]',
+        green: 'bg-[#EBF5F0] border-[#B8DEC9] text-[#1F4E3A]',
+        slate: 'bg-[#F2F5F8] border-[#CFD8E2] text-[#3B4854]'
+      }[info.verdictTone];
+
+      const editableSet = new Set(item.editable_fields || []);
+      const fields = item.display_fields.length ? item.display_fields : Object.keys(item.payload);
+      const readOnlyFields = fields.filter(k => !editableSet.has(k));
+      const editFields = fields.filter(k => editableSet.has(k));
+
+      const receiptRows = readOnlyFields.map(k => `
+        <div class="flex items-baseline justify-between gap-3 py-2 border-b border-[#EBF0F5] last:border-b-0">
+          <span class="text-xs text-[#6B7B8A]">${esc(hgLabel(k))}</span>
+          <span class="text-[13px] font-semibold text-[#1A2229] text-right tabular">${esc(hgFormatVal(k, item.payload[k]))}</span>
+        </div>
+      `).join('');
+
+      const editRows = editFields.map(k => {
+        const val = item.payload[k];
+        const isLong = String(val ?? '').length > 50 || String(val ?? '').includes('\n');
+        return `<div class="space-y-1">
+          <div class="text-xs font-semibold text-[#1A2229]">${esc(hgLabel(k))} <span class="font-normal text-[#B45309]">(anpassbar)</span></div>
+          ${isLong
+            ? `<textarea id="m-edit-${esc(k)}" rows="4" class="w-full bg-white border border-[#D2DCE5] rounded-lg p-2.5 text-xs text-[#1A2229]">${esc(val)}</textarea>`
+            : `<input id="m-edit-${esc(k)}" value="${esc(val)}" class="w-full bg-white border border-[#D2DCE5] rounded-lg px-2.5 py-2 text-xs text-[#1A2229]" />`
+          }
+        </div>`;
+      }).join('');
+
+      box.innerHTML = `
+        <div>
+          <div class="mono text-[10px] font-semibold uppercase tracking-widest text-[#6B7B8A]">${esc(info.category)}</div>
+          <h1 class="text-lg font-bold tracking-tight text-[#1A2229] mt-0.5">${esc(info.headline)}</h1>
+        </div>
+
+        <div class="rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${toneBox}">
+          <div class="font-bold">${esc(info.verdictTitle)}</div>
+          <p class="mt-0.5 opacity-90">${esc(info.verdictBody)}</p>
+        </div>
+
+        ${info.mismatch ? `
+          <div class="rounded-xl border-2 border-[#B43C2F] bg-[#FCEEEB] px-3.5 py-2.5 text-xs text-[#8F281D]">
+            <strong>Warnung:</strong> ${esc(info.mismatch)}
+          </div>
+        ` : ''}
+
+        <div class="rounded-xl border border-[#DCE4EC] bg-[#FAFBFD] px-3.5 py-1">${receiptRows}</div>
+
+        ${editFields.length ? `<div class="rounded-xl border border-[#F2CE9B] bg-[#FEF5E7]/45 p-3.5 space-y-2.5">${editRows}</div>` : ''}
+
+        ${item.agent_summary ? `
+          <div class="rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-3 text-xs text-[#5C6B78]">
+            <strong class="text-[#3B4854]">Was die KI schreibt (ungeprüft):</strong> ${esc(item.agent_summary)}
+          </div>
+        ` : ''}
+
+        <div class="text-xs text-[#5C6B78]"><strong class="text-[#1A2229]">Dein nächster Schritt:</strong> ${esc(info.nextStep)}</div>
+
+        ${item.require_step_up === 'otp' ? `
+          <div class="rounded-xl border border-[#F2CE9B] bg-[#FEF5E7] p-3.5 space-y-2">
+            <div class="text-xs text-[#92400E]">
+              <strong>6-stelliger Bestätigungscode erforderlich</strong>
+              ${item.otp_code ? `<span class="ml-1.5 px-2 py-0.5 rounded bg-[#1A2229] mono font-bold text-[#FEF5E7]">Demo-OTP: ${esc(item.otp_code)}</span>` : ''}
+            </div>
+            <input id="m-otp" placeholder="000000" maxlength="6" class="mono w-full bg-white border border-[#D97706] rounded-lg px-3 py-2 text-center text-base tracking-widest text-[#1A2229] font-semibold" />
+          </div>
+        ` : ''}
+
+        <div id="m-error" class="hidden rounded-lg border border-[#EEBCB5] bg-[#FCEEEB] px-3 py-2 text-xs text-[#B43C2F]"></div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="submitDecision('approved')" class="hg-btn inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#1A2229] hover:bg-[#2C3844] text-white text-sm font-semibold">${hgIcon('check', 'w-4 h-4')} Freigeben</button>
+          <button onclick="submitDecision('denied')" class="hg-btn inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-[#FCEEEB] hover:bg-[#F9DDD7] border border-[#EEBCB5] text-[#B43C2F] text-sm font-semibold">${hgIcon('close', 'w-4 h-4')} Ablehnen</button>
+        </div>
+
+        <div class="pt-1 flex gap-2">
+          <input id="m-guidance" placeholder="Oder Feedback zur Korrektur senden…" class="flex-1 bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs text-[#1A2229]" />
+          <button onclick="submitDecision('revise')" class="hg-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8872A] hover:bg-[#D1751E] text-white text-xs font-semibold">${hgIcon('edit', 'w-3.5 h-3.5')} Korrektur</button>
+        </div>
+      `;
+    }
+
+    async function submitDecision(decision) {
+      const edited_fields = {};
+      document.querySelectorAll('[id^="m-edit-"]').forEach(el => {
+        edited_fields[el.id.replace('m-edit-', '')] = el.value;
+      });
+      const otpEl = document.getElementById('m-otp');
+      const guidanceEl = document.getElementById('m-guidance');
+
+      const r = await fetch(`/v1/magic/${encodeURIComponent(token)}/decide`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          decision,
+          approver: 'geschaeftsfuehrer@acme.de',
+          edited_fields: Object.keys(edited_fields).length ? edited_fields : null,
+          otp_code: otpEl ? otpEl.value : null,
+          guidance: guidanceEl && guidanceEl.value ? guidanceEl.value : null
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        const err = document.getElementById('m-error');
+        err.textContent = data.detail || 'Fehler';
+        err.classList.remove('hidden');
+        return;
+      }
+      const isApp = data.status === 'approved';
+      const isRev = data.status === 'revise';
+      const cfg = isApp
+        ? {
+            ring: 'border-[#2B6B4F]/40', circle: 'bg-[#2B6B4F] text-white hg-medallion-approve',
+            box: 'border-[#B8DEC9] bg-[#EBF5F0]/70', title: 'Freigegeben', titleColor: 'text-[#1F4E3A]',
+            svg: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="hg-check-path" d="M5 13l4.5 4.5L19 7.5"/></svg>'
+          }
+        : isRev
+          ? {
+              ring: 'border-[#E8872A]/40', circle: 'bg-[#E8872A] text-white hg-medallion-revise',
+              box: 'border-[#F2CE9B] bg-[#FEF5E7]/70', title: 'Korrektur gesendet', titleColor: 'text-[#8C4A0B]',
+              svg: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 12a6.5 6.5 0 1 1-1.9-4.6L19 9.5"/><path d="M19 5.5v4h-4"/></svg>'
+            }
+          : {
+              ring: 'border-[#B43C2F]/35', circle: 'bg-[#B43C2F] text-white hg-medallion-deny',
+              box: 'border-[#EEBCB5] bg-[#FCEEEB]/70', title: 'Blockiert & abgelehnt', titleColor: 'text-[#8F281D]',
+              svg: '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path class="hg-cross-1" d="M6.5 6.5l11 11"/><path class="hg-cross-2" d="M17.5 6.5l-11 11"/></svg>'
+            };
+      document.getElementById('content').innerHTML = `
+        <div class="rounded-2xl border ${cfg.box} p-7 text-center space-y-2.5">
+          <div class="relative flex items-center justify-center mb-2">
+            <span class="hg-ripple absolute w-14 h-14 rounded-full border-2 ${cfg.ring}"></span>
+            <div class="relative w-14 h-14 rounded-full flex items-center justify-center ${cfg.circle}">${cfg.svg}</div>
+          </div>
+          <div class="hg-rise text-lg font-bold ${cfg.titleColor}" style="--stagger:1">${cfg.title}</div>
+          <p class="hg-rise text-xs text-[#5C6B78]" style="--stagger:2">Ed25519-signiert & im Audit-Ledger protokolliert. Du kannst dieses Fenster jetzt schließen.</p>
+        </div>`;
+    }
+
+    load();
+  </script>
+</body>
+</html>

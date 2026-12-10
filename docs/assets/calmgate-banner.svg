@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 360" width="1280" height="360" role="img" aria-label="CalmGate — The Calm Approval Gate for AI Agents">
+  <defs>
+    <linearGradient id="bBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090C12"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#090C12"/>
+    </linearGradient>
+    <radialGradient id="bAmber" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#E8872A" stop-opacity="0.26"/>
+      <stop offset="65%" stop-color="#E8872A" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#E8872A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bEmerald" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#10B981" stop-opacity="0.24"/>
+      <stop offset="65%" stop-color="#10B981" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#E8872A"/>
+      <stop offset="100%" stop-color="#10B981"/>
+    </linearGradient>
+    <pattern id="bDots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#334155" fill-opacity="0.38"/>
+    </pattern>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1280" height="360" rx="22" fill="url(#bBg)"/>
+  <rect width="1280" height="360" rx="22" fill="url(#bDots)"/>
+  <circle cx="190" cy="180" r="240" fill="url(#bAmber)"/>
+  <circle cx="1090" cy="180" r="250" fill="url(#bEmerald)"/>
+  <rect x="1" y="1" width="1278" height="358" rx="21" fill="none" stroke="#1E293B" stroke-width="2"/>
+
+  <!-- Left: CalmGate Logo Mark -->
+  <g transform="translate(86, 98)">
+    <rect x="0" y="0" width="144" height="144" rx="34" fill="#0F172A" stroke="url(#bBorder)" stroke-width="3.5"/>
+    <path d="M 38 106 L 38 64 A 34 34 0 0 1 106 64 L 106 106" fill="none" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round"/>
+    <rect x="58" y="62" width="9" height="40" rx="4.5" fill="#E8872A"/>
+    <rect x="77" y="62" width="9" height="40" rx="4.5" fill="#10B981"/>
+  </g>
+
+  <!-- Right: Typography & Pills -->
+  <rect x="276" y="72" width="290" height="28" rx="14" fill="#10B981" fill-opacity="0.16" stroke="#10B981" stroke-width="1.2"/>
+  <text x="421" y="90" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#6EE7B7">OPEN SOURCE · APACHE-2.0</text>
+
+  <text x="276" y="168" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="68" font-weight="800" letter-spacing="-1.5" fill="#FFFFFF">CalmGate</text>
+  <text x="276" y="212" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="24" font-weight="500" fill="#CBD5E1">The calm approval inbox &amp; control plane for AI agents.</text>
+
+  <!-- Bottom Feature Pills -->
+  <rect x="276" y="242" width="172" height="36" rx="10" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="362" y="264" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#F8FAFC">Any Agent or MCP</text>
+
+  <rect x="462" y="242" width="194" height="36" rx="10" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="559" y="264" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#FDBA74">Pause &amp; Review Live</text>
+
+  <rect x="670" y="242" width="196" height="36" rx="10" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="768" y="264" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#6EE7B7">Ed25519 Audit Ledger</text>
+
+  <rect x="880" y="242" width="184" height="36" rx="10" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="972" y="264" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="600" fill="#E2E8F0">1 Docker Container</text>
+</svg>

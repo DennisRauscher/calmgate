@@ -1,0 +1,69 @@
+services:
+  calmgate:
+    build: .
+    container_name: calmgate
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3080:3080"
+    environment:
+      - CALMGATE_MODE=demo
+      - CALMGATE_BASE_URL=http://localhost:3080
+      - CALMGATE_DATA_DIR=/app/data
+      - CALMGATE_POLICY_PATH=/app/policy.yaml
+      - CALMGATE_API_KEY=hg_demo_dev_key_change_me
+      - CALMGATE_WEBHOOK_SECRET=hg_demo_webhook_secret_change_me
+      - CALMGATE_ALLOWED_RESUME_HOSTS=n8n,localhost,127.0.0.1,host.docker.internal
+      - CALMGATE_SEED_DEMO=true
+    volumes:
+      - calmgate-data:/app/data
+      - ./policy.yaml:/app/policy.yaml:ro
+    networks:
+      - calmgate-net
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: calmgate-n8n
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      - N8N_HOST=localhost
+      - N8N_PORT=5678
+      - N8N_PROTOCOL=http
+      - WEBHOOK_URL=http://localhost:5678/
+      - N8N_EDITOR_BASE_URL=http://localhost:5678/
+      - GENERIC_TIMEZONE=Europe/Berlin
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - N8N_PERSONALIZATION_ENABLED=false
+      - N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS=false
+      - CALMGATE_URL=http://calmgate:3080
+      - CALMGATE_API_KEY=hg_demo_dev_key_change_me
+    volumes:
+      - calmgate-n8n-data:/home/node/.n8n
+      - ./n8n/workflows:/demo-workflows:ro
+    depends_on:
+      - calmgate
+    networks:
+      - calmgate-net
+
+  # Optional Enterprise SSO / RBAC (start with: docker compose --profile keycloak up -d)
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: calmgate-keycloak
+    profiles: ["keycloak"]
+    command: start-dev
+    ports:
+      - "127.0.0.1:8090:8080"
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=admin
+    networks:
+      - calmgate-net
+
+volumes:
+  calmgate-data:
+  calmgate-n8n-data:
+
+networks:
+  calmgate-net:
+    driver: bridge

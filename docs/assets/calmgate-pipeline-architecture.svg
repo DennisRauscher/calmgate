@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="CalmGate Multi-Step Pipeline and Safety Net Flow">
+  <defs>
+    <linearGradient id="pbg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#090C12"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="stepLine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="55%" stop-color="#E8872A"/>
+      <stop offset="100%" stop-color="#6366F1"/>
+    </linearGradient>
+    <pattern id="pdots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#334155" fill-opacity="0.32"/>
+    </pattern>
+    <filter id="pshadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="420" rx="20" fill="url(#pbg)"/>
+  <rect width="1280" height="420" rx="20" fill="url(#pdots)"/>
+
+  <!-- Header -->
+  <text x="640" y="42" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="700" letter-spacing="2.2" fill="#E8872A">MULTI-STEP PIPELINE &amp; SAFETY NET (SHARED RUN_ID)</text>
+  <text x="640" y="72" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" fill="#F8FAFC">Full Context Across Every Gate — Plus Fail-Safe Recovery</text>
+
+  <!-- Main horizontal pipeline track -->
+  <line x1="150" y1="185" x2="1130" y2="185" stroke="url(#stepLine)" stroke-width="3" stroke-dasharray="6 4"/>
+
+  <!-- STEP 1: Completed -->
+  <g filter="url(#pshadow)">
+    <rect x="44" y="114" width="270" height="144" rx="14" fill="#111827" stroke="#10B981" stroke-width="1.8"/>
+    <rect x="64" y="130" width="110" height="22" rx="11" fill="#064E3B" stroke="#10B981" stroke-width="1"/>
+    <text x="119" y="145" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" fill="#6EE7B7">STEP 1 · DONE</text>
+    <text x="64" y="178" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#F8FAFC">Topic &amp; Angle</text>
+    <text x="64" y="200" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#94A3B8">Multiple-Choice + Note</text>
+    <text x="64" y="224" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#6EE7B7">✓ Quorum 2/2 · Signed</text>
+    <text x="64" y="242" font-family="JetBrains Mono, Consolas, monospace" font-size="10" fill="#64748B">↺ Re-triggerable</text>
+  </g>
+
+  <!-- STEP 2: Completed -->
+  <g filter="url(#pshadow)">
+    <rect x="352" y="114" width="270" height="144" rx="14" fill="#111827" stroke="#10B981" stroke-width="1.8"/>
+    <rect x="372" y="130" width="110" height="22" rx="11" fill="#064E3B" stroke="#10B981" stroke-width="1"/>
+    <text x="427" y="145" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" fill="#6EE7B7">STEP 2 · DONE</text>
+    <text x="372" y="178" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#F8FAFC">Blog &amp; Hero Image</text>
+    <text x="372" y="200" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#94A3B8">Desktop / Mobile HTML Preview</text>
+    <text x="372" y="224" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#6EE7B7">✓ Published to Live Blog</text>
+    <text x="372" y="242" font-family="JetBrains Mono, Consolas, monospace" font-size="10" fill="#64748B">MCP Draft Revision Ready</text>
+  </g>
+
+  <!-- STEP 3: Active Gate (Highlighted in Amber!) -->
+  <g filter="url(#pshadow)">
+    <rect x="660" y="106" width="276" height="160" rx="16" fill="#1C1917" stroke="#E8872A" stroke-width="2.5"/>
+    <rect x="680" y="124" width="160" height="24" rx="12" fill="#E8872A" fill-opacity="0.22" stroke="#E8872A" stroke-width="1.2"/>
+    <text x="760" y="140" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" font-weight="700" fill="#FDBA74">★ STEP 3 · ACTIVE GATE</text>
+    <text x="680" y="174" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="800" fill="#FFFFFF">LinkedIn &amp; X Fan-Out</text>
+    <text x="680" y="198" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#E2E8F0">Full Pipeline Highlight View</text>
+    <text x="680" y="222" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#FDBA74">⏳ Waiting for Human Sign-Off</text>
+    <text x="680" y="244" font-family="JetBrains Mono, Consolas, monospace" font-size="10" fill="#94A3B8">Auto-Decline Timeout: 48h</text>
+  </g>
+
+  <!-- STEP 4: Final Signed Output -->
+  <g filter="url(#pshadow)">
+    <rect x="974" y="114" width="262" height="144" rx="14" fill="#111827" stroke="#6366F1" stroke-width="1.8"/>
+    <rect x="994" y="130" width="124" height="22" rx="11" fill="#312E81" stroke="#6366F1" stroke-width="1"/>
+    <text x="1056" y="145" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" fill="#C7D2FE">VERIFIED RESUME</text>
+    <text x="994" y="178" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#F8FAFC">Safe Execution</text>
+    <text x="994" y="200" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12" fill="#94A3B8">Signed Approval Token</text>
+    <text x="994" y="224" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#C7D2FE">Anti-TOCTOU Payload Hash</text>
+    <text x="994" y="242" font-family="JetBrains Mono, Consolas, monospace" font-size="10" fill="#64748B">Sealed in Ed25519 Ledger</text>
+  </g>
+
+  <!-- Bottom Safety-Net Strip -->
+  <rect x="44" y="298" width="376" height="84" rx="12" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="64" y="324" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FCA5A5">● Fail-Safe Agent Incidents</text>
+  <text x="64" y="346" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" fill="#94A3B8">Agents report API crashes via POST /v1/incidents.</text>
+  <text x="64" y="366" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#CBD5E1">1-Click Retry · Fallback · Abort</text>
+
+  <rect x="452" y="298" width="376" height="84" rx="12" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="472" y="324" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#FDBA74">● Spam &amp; Loop Blocker (HTTP 429)</text>
+  <text x="472" y="346" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" fill="#94A3B8">Per-source rate limits, queue caps &amp; dedupe window.</text>
+  <text x="472" y="366" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#CBD5E1">Stops runaway agent retry loops cold</text>
+
+  <rect x="860" y="298" width="376" height="84" rx="12" fill="#111827" stroke="#334155" stroke-width="1.2"/>
+  <text x="880" y="324" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#6EE7B7">● MCP Anti-Auto-Approval Guard</text>
+  <text x="880" y="346" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" fill="#94A3B8">Agents can read &amp; revise drafts, never rubber-stamp.</text>
+  <text x="880" y="366" font-family="JetBrains Mono, Consolas, monospace" font-size="10.5" fill="#CBD5E1">allow_decide: OFF by default</text>
+</svg>

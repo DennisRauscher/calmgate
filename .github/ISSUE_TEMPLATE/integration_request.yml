@@ -1,0 +1,18 @@
+name: New Integration Request
+description: Request a first-class guide, adapter, or SDK for an AI agent or workflow platform
+labels: ["integration"]
+body:
+  - type: input
+    id: platform
+    attributes:
+      label: Platform / Agent Framework
+      placeholder: "e.g. LangGraph, CrewAI, Dify, Windmill, Linear..."
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: How should CalmGate integrate with it?
+      description: Webhook callback, MCP server, SDK decorator, or native node?
+    validations:
+      required: true

@@ -1,0 +1,169 @@
+default: deny
+
+workspaces:
+  default:
+    name: "Acme GmbH"
+    brand_color: "#4f46e5"
+
+thresholds:
+  refund_auto_limit: 50
+  invoice_batch_limit: 200
+  otp_step_up_limit: 500
+  multi_approval_limit: 500
+
+rules:
+  - id: allow-crm-reads
+    action: "crm.read_*"
+    effect: allow
+    mode: enforce
+    risk_level: low
+    description: "Read-only CRM lookups are always allowed."
+
+  - id: deny-bulk-delete
+    action: "crm.bulk_delete"
+    effect: deny
+    mode: enforce
+    risk_level: high
+    description: "Bulk CRM deletions are strictly forbidden by default-deny policy."
+
+  - id: stripe-refund-auto
+    action: "stripe.refund"
+    when: "amount_eur <= threshold.refund_auto_limit"
+    effect: allow
+    mode: enforce
+    risk_level: low
+    description: "Small refunds under the auto-limit execute immediately."
+
+  - id: stripe-refund-approval
+    action: "stripe.refund"
+    when: "amount_eur > threshold.refund_auto_limit"
+    effect: require_approval
+    mode: enforce
+    risk_level: high
+    blast_radius_template: "1 Stripe Refund · €{amount_eur} an {customer_name}"
+    display_fields:
+      - customer_name
+      - amount_eur
+      - currency
+      - invoice_id
+      - reason
+    editable_fields: []
+    require_step_up_when: "amount_eur >= threshold.otp_step_up_limit"
+    required_approvals: 1
+    multi_approval_when: "amount_eur >= threshold.multi_approval_limit"
+    multi_approval_count: 2
+    forbid_self_approval: true
+    channels: ["email", "teams", "web"]
+    remind_after_minutes: 240
+    escalate_to: "finance-backup@acme.de"
+    expires_in_minutes: 1440
+    on_expire: deny
+    description: "High-value Stripe refunds require explicit human sign-off (+ OTP >= €500)."
+
+  - id: external-email-approval
+    action: "email.send_external"
+    effect: require_approval
+    mode: enforce
+    risk_level: medium
+    blast_radius_template: "1 Externe E-Mail an {to}"
+    display_fields:
+      - to
+      - subject
+      - body
+      - crm_account
+    editable_fields:
+      - subject
+      - body
+    require_step_up_when: "false"
+    required_approvals: 2
+    forbid_self_approval: false
+    channels: ["email", "slack", "web"]
+    remind_after_minutes: 120
+    escalate_to: "account-lead@acme.de"
+    expires_in_minutes: 1440
+    on_expire: deny
+    description: "External customer emails allow editing subject/body before sending."
+
+  - id: accounting-invoice-pay
+    action: "accounting.approve_invoice"
+    when: "amount_eur <= threshold.invoice_batch_limit"
+    effect: require_approval
+    mode: enforce
+    risk_level: low
+    blast_radius_template: "Rechnung {invoice_number} · €{amount_eur} ({vendor})"
+    display_fields:
+      - vendor
+      - invoice_number
+      - amount_eur
+      - cost_center
+      - due_date
+    editable_fields:
+      - cost_center
+    require_step_up_when: "false"
+    forbid_self_approval: false
+    channels: ["email", "web"]
+    remind_after_minutes: 240
+    expires_in_minutes: 2880
+    on_expire: deny
+    description: "Routine vendor invoices under batch threshold — eligible for Batch Approve & Remember."
+
+  - id: crm-deal-update-shadow
+    action: "crm.update_deal"
+    effect: require_approval
+    mode: shadow
+    risk_level: medium
+    blast_radius_template: "CRM Deal {deal_name} → Stage {new_stage} (€{deal_value_eur})"
+    display_fields:
+      - deal_name
+      - old_stage
+      - new_stage
+      - deal_value_eur
+    editable_fields:
+      - new_stage
+    require_step_up_when: "false"
+    forbid_self_approval: false
+    channels: ["web"]
+    expires_in_minutes: 1440
+    on_expire: deny
+    description: "Runs in Shadow Mode first to observe impact before enforcing."
+
+  - id: editorial-content-gate
+    action: "editorial.*"
+    effect: require_approval
+    mode: enforce
+    risk_level: medium
+    blast_radius_template: "Editorial Pipeline · {step_label}"
+    display_fields:
+      - campaign
+      - channel
+      - step_label
+      - deliverable
+    editable_fields:
+      - deliverable
+    require_step_up_when: "false"
+    required_approvals: 1
+    forbid_self_approval: false
+    channels: ["web", "slack"]
+    expires_in_minutes: 2880
+    on_expire: deny
+    description: "Editorial content pipeline gates (script, visuals, copy, publish) with asset preview, multiple choice & re-trigger."
+
+  - id: agent-incident-failsafe
+    action: "incident.*"
+    effect: require_approval
+    mode: enforce
+    risk_level: high
+    blast_radius_template: "Agent-Fehler · {title} ({error_code})"
+    display_fields:
+      - title
+      - error_code
+      - error_message
+      - failed_step
+      - context
+    editable_fields: []
+    require_step_up_when: "false"
+    forbid_self_approval: false
+    channels: ["web", "slack"]
+    expires_in_minutes: 1440
+    on_expire: deny
+    description: "Agent Fail-Safe: Gemeldeter Pipeline- oder Verbindungsfehler wartet auf menschliche Reaktion."

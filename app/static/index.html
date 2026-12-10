@@ -1,0 +1,2433 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CalmGate — Approval Inbox</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/motion.css" />
+  <script src="/static/icons.js"></script>
+  <script src="/static/presenter.js"></script>
+  <script src="/static/connect.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background-color: #EDF1F5;
+      color: #1A2229;
+      -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .hairline { border: 1px solid #D2DCE5; }
+    .beacon-pulse {
+      box-shadow: 0 0 0 0 rgba(232, 135, 42, 0.55);
+      animation: pulse-beacon 2.2s infinite;
+    }
+    @keyframes pulse-beacon {
+      0% { box-shadow: 0 0 0 0 rgba(232, 135, 42, 0.55); }
+      70% { box-shadow: 0 0 0 6px rgba(232, 135, 42, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(232, 135, 42, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col lg:flex-row">
+
+  <!-- PANE 1: LEFT INBOX RAIL (Linear / Superhuman Style) -->
+  <aside class="lg:w-60 shrink-0 bg-[#E4EAF0] border-b lg:border-b-0 lg:border-r border-[#CFD8E2] flex flex-col justify-between lg:h-screen">
+    <div class="overflow-y-auto">
+      <!-- Brand -->
+      <div class="px-4 py-3.5 border-b border-[#CFD8E2] flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <img src="/static/logo.svg" alt="CalmGate" class="w-7 h-7 rounded-md shrink-0" />
+          <span class="font-bold text-sm tracking-tight text-[#1A2229]">CalmGate</span>
+        </div>
+        <span id="demo-pill" class="hidden mono text-[9px] font-semibold px-1.5 py-0.5 rounded bg-[#FEF5E7] text-[#B45309] border border-[#F2CE9B]">DEMO</span>
+      </div>
+
+      <!-- Active Identity Switcher (Live RBAC Tester) -->
+      <div class="px-3 pt-3 pb-2 border-b border-[#D5DFE9]">
+        <label class="mono text-[9px] font-semibold uppercase tracking-wider text-[#6B7B8A] px-1 block mb-1">Angemeldet als (RBAC)</label>
+        <select id="active-user-select" onchange="onUserSwitch()" class="w-full bg-white border border-[#C5D1DC] rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#1A2229] focus:outline-none focus:border-[#E8872A]"></select>
+        <div id="active-user-hint" class="text-[10px] text-[#5C6B78] px-1 mt-1 truncate"></div>
+      </div>
+
+      <!-- Primary Inbox -->
+      <div class="p-2.5 space-y-0.5">
+        <button onclick="openInbox('all')" id="nav-inbox-all" class="nav-item w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-[13px] font-medium bg-[#1A2229] text-white transition">
+          <span class="flex items-center gap-2">
+            <span data-icon="queue" class="flex items-center"></span>
+            Inbox
+          </span>
+          <span id="badge-pending" class="mono text-[11px] px-1.5 py-0.5 rounded bg-white/15 tabular">0</span>
+        </button>
+      </div>
+
+      <!-- Project Queues -->
+      <div class="px-2.5 pt-1 pb-2">
+        <div class="flex items-center justify-between px-2 pb-1">
+          <span class="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7B8A]">Projekt-Queues</span>
+          <button onclick="openNewProjectModal()" title="Neues Projekt anlegen" class="text-[#475569] hover:text-[#1A2229] p-0.5 rounded hover:bg-[#D5DFE9]">
+            <span data-icon="plus" data-size="w-3.5 h-3.5" class="flex items-center"></span>
+          </button>
+        </div>
+        <div id="project-nav-list" class="space-y-0.5"></div>
+      </div>
+
+      <!-- Workspace Tools -->
+      <div class="px-2.5 pt-2 pb-3 border-t border-[#D5DFE9] space-y-0.5">
+        <div class="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7B8A] px-2 pb-1">Workspace</div>
+        <button onclick="switchWorkspace('connect')" id="nav-connect" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#3B4854] hover:bg-[#D8E1EA] transition">
+          <span class="flex items-center gap-2"><span data-icon="bolt" class="flex items-center opacity-80"></span> Anbindungen</span>
+          <span class="mono text-[9px] text-[#6B7B8A]">6 Quellen</span>
+        </button>
+        <button onclick="switchWorkspace('audit')" id="nav-audit" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#3B4854] hover:bg-[#D8E1EA] transition">
+          <span class="flex items-center gap-2"><span data-icon="ledger" class="flex items-center opacity-80"></span> Audit Ledger</span>
+          <span id="rail-chain-dot" class="w-2 h-2 rounded-full bg-[#2B6B4F]"></span>
+        </button>
+        <button onclick="switchWorkspace('team')" id="nav-team" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#3B4854] hover:bg-[#D8E1EA] transition">
+          <span class="flex items-center gap-2"><span data-icon="shield" class="flex items-center opacity-80"></span> Team & Rollen</span>
+          <span class="mono text-[9px] text-[#6B7B8A]">RBAC</span>
+        </button>
+        <button onclick="switchWorkspace('policy')" id="nav-policy" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium text-[#3B4854] hover:bg-[#D8E1EA] transition">
+          <span class="flex items-center gap-2"><span data-icon="policy" class="flex items-center opacity-80"></span> Policies</span>
+          <span class="mono text-[9px] text-[#6B7B8A]">YAML</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Slim Status -->
+    <div class="px-3.5 py-2.5 border-t border-[#CFD8E2] flex items-center justify-between text-[11px] text-[#5C6B78]">
+      <span class="mono text-[10px] text-[#2B6B4F] font-semibold" id="rail-chain-status">Ed25519 OK</span>
+      <a href="http://localhost:5678" target="_blank" class="font-medium text-[#1A2229] hover:text-[#C66D19]">n8n ↗</a>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA: EITHER 2-PANE INBOX OR FULL WORKSPACE VIEW -->
+  <div class="flex-1 min-w-0 flex flex-col lg:h-screen lg:overflow-hidden">
+    <!-- Floating Remember Strip (only when triggered) -->
+    <div id="remember-banner" class="hidden fixed top-4 right-5 z-50 max-w-md rounded-xl border border-[#B8DEC9] bg-white/95 backdrop-blur shadow-lg px-4 py-3 text-xs flex flex-col gap-2.5 hg-toast-enter">
+      <div id="remember-text" class="text-[#1F4E3A] leading-relaxed"></div>
+      <div class="flex gap-2 justify-end">
+        <button onclick="hideRemember()" class="px-2.5 py-1 rounded-lg bg-[#F5F8FA] border border-[#CFD8E2] text-[#475569] text-xs font-medium">Später</button>
+        <button id="remember-confirm" class="px-3 py-1 rounded-lg bg-[#2B6B4F] hover:bg-[#235840] text-white text-xs font-semibold">1-Klick Auto-Allow</button>
+      </div>
+    </div>
+
+    <!-- Floating Sonner-Style Toast Stack (zero layout shift!) -->
+    <div id="toast-stack" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none"></div>
+
+    <!-- VIEW: TRUE INBOX (Middle List + Right Reading Pane) -->
+    <section id="view-inbox" class="flex-1 min-h-0 flex flex-col lg:flex-row">
+      <!-- PANE 2: MIDDLE INBOX LIST -->
+      <div class="lg:w-[360px] xl:w-[390px] shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-[#D2DCE5] flex flex-col lg:h-full">
+        <!-- Inbox Queue Header -->
+        <div class="px-4 py-3 border-b border-[#E6ECF2] space-y-2.5 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h1 id="inbox-queue-title" class="text-[15px] font-bold tracking-tight text-[#1A2229] truncate">Alle offenen Vorgänge</h1>
+              <p id="inbox-queue-sub" class="text-[11px] text-[#6B7B8A] truncate">Tasten J / K zum Durchblättern</p>
+            </div>
+            <button onclick="triggerDemo('all')" title="Demo-Szenarien laden" class="hg-btn p-1.5 rounded-lg bg-[#F5F8FA] hover:bg-[#E8EEF3] border border-[#CFD8E2] text-[#1A2229]">
+              <span data-icon="plus" data-size="w-3.5 h-3.5" class="flex items-center"></span>
+            </button>
+          </div>
+
+          <!-- Server-Side FTS5 Search + Filter Pills -->
+          <div class="relative">
+            <input id="inbox-search" oninput="onSearchInput()" placeholder="Volltext-Suche (Kunde, Betrag, Aktion, ID)…" class="w-full bg-[#F5F8FA] border border-[#DCE4EC] rounded-lg pl-2.5 pr-14 py-1.5 text-xs text-[#1A2229] focus:outline-none focus:border-[#E8872A]" />
+            <div class="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+              <button id="inbox-search-clear" type="button" onclick="clearSearch()" title="Suche leeren" class="hidden text-[#6B7B8A] hover:text-[#1A2229] px-1 text-xs font-bold">×</button>
+              <span class="mono text-[9px] text-[#8494A3] bg-white border border-[#E2E8F0] px-1 py-0.5 rounded">FTS5</span>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1">
+            <button onclick="setFilter('pending')" data-filter="pending" class="filter-btn px-2 py-1 rounded-md text-[11px] font-semibold bg-[#1A2229] text-white">Offen (<span id="cnt-pending">0</span>)</button>
+            <button onclick="setFilter('approved')" data-filter="approved" class="filter-btn px-2 py-1 rounded-md text-[11px] font-medium text-[#5C6B78] hover:bg-[#F2F5F8]">Freigegeben (<span id="cnt-approved">0</span>)</button>
+            <button onclick="setFilter('denied')" data-filter="denied" class="filter-btn px-2 py-1 rounded-md text-[11px] font-medium text-[#5C6B78] hover:bg-[#F2F5F8]">Abgelehnt (<span id="cnt-denied">0</span>)</button>
+            <button onclick="setFilter('all')" data-filter="all" class="filter-btn px-2 py-1 rounded-md text-[11px] font-medium text-[#5C6B78] hover:bg-[#F2F5F8]">Alle (<span id="cnt-total">0</span>)</button>
+            <button onclick="setFilter('shadow_allowed')" data-filter="shadow_allowed" class="filter-btn px-2 py-1 rounded-md text-[11px] font-medium text-[#5C6B78] hover:bg-[#F2F5F8]">Shadow (<span id="cnt-shadow">0</span>)</button>
+            <button id="btn-filter-cb-failed" onclick="setFilter('callback_failed')" data-filter="callback_failed" class="hidden filter-btn px-2 py-1 rounded-md text-[11px] font-semibold text-[#B43C2F] bg-[#FCEEEB] border border-[#EEBCB5]">Callback-Fehler (<span id="cnt-cb-failed">0</span>)</button>
+          </div>
+
+          <!-- Compact Sort & Filter Controls -->
+          <div class="grid grid-cols-3 gap-1.5">
+            <select id="inbox-sort" onchange="onSortFilterChange()" title="Sortierung" class="bg-[#F5F8FA] border border-[#DCE4EC] rounded-md px-1.5 py-1 text-[10px] font-medium text-[#3B4854] focus:outline-none focus:border-[#E8872A]">
+              <option value="newest">Neueste</option>
+              <option value="oldest">Älteste zuerst</option>
+              <option value="risk_desc">Höchstes Risiko</option>
+              <option value="expiring_soon">Läuft bald ab</option>
+            </select>
+            <select id="inbox-category" onchange="onSortFilterChange()" title="Typ / Kategorie" class="bg-[#F5F8FA] border border-[#DCE4EC] rounded-md px-1.5 py-1 text-[10px] font-medium text-[#3B4854] focus:outline-none focus:border-[#E8872A]">
+              <option value="all">Alle Typen</option>
+              <option value="incident">Fehler &amp; Incidents</option>
+              <option value="editorial">Editorial &amp; Blog</option>
+              <option value="payment">Zahlungen</option>
+              <option value="email">E-Mails</option>
+              <option value="accounting">Buchhaltung</option>
+              <option value="crm">CRM</option>
+            </select>
+            <select id="inbox-risk" onchange="onSortFilterChange()" title="Risiko-Stufe" class="bg-[#F5F8FA] border border-[#DCE4EC] rounded-md px-1.5 py-1 text-[10px] font-medium text-[#3B4854] focus:outline-none focus:border-[#E8872A]">
+              <option value="all">Alle Risiken</option>
+              <option value="high">Hohes Risiko</option>
+              <option value="medium">Mittel</option>
+              <option value="low">Routine</option>
+            </select>
+          </div>
+
+          <!-- Compact Batch Bar -->
+          <div id="batch-bar" class="hidden flex items-center justify-between gap-2 bg-[#FEF5E7] border border-[#F2CE9B] px-2.5 py-1.5 rounded-lg">
+            <span class="text-[11px] text-[#92400E]"><strong id="batch-count" class="tabular">0</strong> gewählt</span>
+            <button onclick="runBatchApprove()" class="px-2.5 py-1 rounded bg-[#1A2229] text-white text-[11px] font-semibold">Gesammelt freigeben</button>
+          </div>
+        </div>
+
+        <!-- Scrollable Message List -->
+        <div id="queue-list" class="flex-1 overflow-y-auto divide-y divide-[#EEF2F6]"></div>
+
+        <!-- Server-Side Pagination Footer -->
+        <div id="queue-pagination" class="shrink-0 px-3.5 py-2.5 border-t border-[#E6ECF2] bg-[#FAFBFD] flex items-center justify-between gap-2 text-[11px] text-[#5C6B78]">
+          <span id="pag-summary" class="mono text-[10px] tabular">0 Treffer</span>
+          <div class="flex items-center gap-1.5">
+            <select id="pag-size" onchange="changePageSize(this.value)" title="Einträge pro Seite" class="bg-white border border-[#DCE4EC] rounded px-1.5 py-0.5 text-[10px] mono text-[#475569]">
+              <option value="15">15</option>
+              <option value="20" selected>20</option>
+              <option value="50">50</option>
+            </select>
+            <button id="pag-prev" type="button" onclick="goToPage(currentPage - 1)" class="px-2 py-0.5 rounded border border-[#DCE4EC] bg-white hover:bg-[#F2F5F8] disabled:opacity-40 disabled:cursor-not-allowed font-medium">←</button>
+            <span id="pag-page" class="mono text-[10px] font-semibold text-[#1A2229] tabular px-1">1/1</span>
+            <button id="pag-next" type="button" onclick="goToPage(currentPage + 1)" class="px-2 py-0.5 rounded border border-[#DCE4EC] bg-white hover:bg-[#F2F5F8] disabled:opacity-40 disabled:cursor-not-allowed font-medium">→</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANE 3: RIGHT FULL-BLEED EDITORIAL READING CANVAS + STICKY DECISION DOCK -->
+      <div id="detail-panel" class="relative flex-1 min-w-0 bg-white flex flex-col lg:h-full overflow-hidden">
+        <div class="flex-1 flex items-center justify-center p-12 text-sm text-[#6B7B8A]">Wähle links einen Vorgang aus der Inbox.</div>
+      </div>
+    </section>
+
+    <!-- VIEW: CONNECT HUB (Multi-Source & Multi-Project Integrations) -->
+    <section id="view-connect" class="hidden flex-1 overflow-y-auto p-5 lg:p-8">
+      <div class="max-w-5xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="mono text-[10px] font-semibold uppercase tracking-widest text-[#6B7B8A]">Multi-Source Integrations</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#1A2229] mt-0.5">Systeme & Agents anbinden</h1>
+            <p class="text-xs text-[#5C6B78] mt-1">Wähle deine Quelle und dein Projekt. Du kannst beliebig viele Projekte pro Quelle anlegen (z. B. 3 getrennte ChatGPT-Routinen mit eigenen Queues).</p>
+          </div>
+          <button onclick="openNewProjectModal()" class="hg-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#1A2229] hover:bg-[#2C3844] text-white text-xs font-semibold">
+            <span data-icon="plus" data-size="w-3.5 h-3.5" class="flex items-center"></span> Neues Projekt / Queue anlegen
+          </button>
+        </div>
+
+        <!-- Step 1: Source Picker -->
+        <div>
+          <div class="text-xs font-semibold text-[#1A2229] mb-2">1. Quelle auswählen</div>
+          <div id="source-picker" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+        </div>
+
+        <!-- Step 2: Project Picker + Live Guide -->
+        <div class="bg-white rounded-2xl hairline p-6 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#E6ECF2]">
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <label class="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7B8A] block mb-1">2. Ziel-Projekt (Queue)</label>
+                <select id="connect-project-select" onchange="renderConnectGuide()" class="bg-[#F5F8FA] border border-[#CFD8E2] rounded-lg px-3 py-1.5 text-xs font-semibold text-[#1A2229]"></select>
+              </div>
+              <div>
+                <div class="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7B8A] mb-1">Projekt API-Key</div>
+                <div class="flex items-center gap-1.5">
+                  <code id="connect-api-key" class="mono text-[11px] bg-[#F5F8FA] border border-[#DCE4EC] px-2.5 py-1.5 rounded-lg text-[#1A2229]">—</code>
+                  <button onclick="copyConnectKey()" class="px-2 py-1.5 rounded-lg bg-[#F5F8FA] hover:bg-[#E8EEF3] border border-[#CFD8E2] text-[11px] font-medium">Kopieren</button>
+                </div>
+              </div>
+            </div>
+            <button onclick="sendProjectTest()" class="hg-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#E8872A] hover:bg-[#D1751E] text-white text-xs font-semibold">
+              Test-Vorgang an diese Queue senden
+            </button>
+          </div>
+
+          <div id="connect-guide-body" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: VISUAL AUDIT LEDGER TIMELINE -->
+    <section id="view-audit" class="hidden flex-1 overflow-y-auto p-5 lg:p-8">
+      <div class="max-w-4xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="mono text-[10px] font-semibold uppercase tracking-widest text-[#6B7B8A]">Tamper-Evident History</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#1A2229] mt-0.5">Ed25519 Audit Ledger</h1>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="loadAudit()" class="hg-btn px-3 py-1.5 rounded-lg bg-white hover:bg-[#F5F8FA] border border-[#CFD8E2] text-xs font-medium text-[#1A2229]">Chain jetzt prüfen</button>
+            <a href="/v1/audit/export?format=csv" class="hg-btn px-3 py-1.5 rounded-lg bg-[#1A2229] text-white text-xs font-semibold">CSV Export</a>
+            <a href="/v1/audit/export?format=json" class="hg-btn px-3 py-1.5 rounded-lg bg-white border border-[#CFD8E2] text-xs font-medium text-[#1A2229]">JSON</a>
+          </div>
+        </div>
+
+        <!-- Cryptographic Seal Card -->
+        <div id="audit-seal" class="bg-white rounded-2xl hairline p-4 flex flex-wrap items-center justify-between gap-3"></div>
+
+        <!-- Visual Cryptographic Timeline -->
+        <div id="audit-timeline" class="relative pl-6 space-y-3 before:content-[''] before:absolute before:left-[11px] before:top-3 before:bottom-3 before:w-[2px] before:bg-[#CFD8E2]"></div>
+      </div>
+    </section>
+
+    <!-- VIEW: TEAM, RBAC & KEYCLOAK / OIDC -->
+    <section id="view-team" class="hidden flex-1 overflow-y-auto p-5 lg:p-8">
+      <div class="max-w-5xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p class="mono text-[10px] font-semibold uppercase tracking-widest text-[#6B7B8A]">Access Control · Simple Default · Enterprise Ready</p>
+            <h1 class="text-2xl font-bold tracking-tight text-[#1A2229] mt-0.5">Team, Rollen & Berechtigungen</h1>
+            <p class="text-xs text-[#5C6B78] mt-1">Standardmäßig sofort ohne externes IAM nutzbar. Pro Person definierst du Rolle, erlaubte Projekt-Queues und EUR-Freigabelimit.</p>
+          </div>
+        </div>
+
+        <div class="grid lg:grid-cols-12 gap-5 items-start">
+          <!-- Members List -->
+          <div class="lg:col-span-7 bg-white rounded-2xl hairline overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-[#E6ECF2] bg-[#FAFBFD] flex items-center justify-between">
+              <span class="text-xs font-semibold text-[#1A2229]">Aktive Benutzer & Rechte</span>
+              <span class="mono text-[10px] text-[#6B7B8A]">Oben links live umschaltbar</span>
+            </div>
+            <div id="members-list" class="divide-y divide-[#EEF2F6]"></div>
+          </div>
+
+          <!-- Add/Edit Member Form + Keycloak/OIDC Box -->
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white rounded-2xl hairline p-5 space-y-3">
+              <h2 class="text-sm font-bold text-[#1A2229]">Person hinzufügen / Rechte anpassen</h2>
+              <input id="mem-name" placeholder="Name (z. B. Max · Ops Lead)" class="w-full bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs" />
+              <input id="mem-email" placeholder="E-Mail (z. B. ops@acme.de)" class="w-full bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs" />
+              <div class="grid grid-cols-2 gap-2">
+                <select id="mem-role" class="bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-2.5 py-2 text-xs">
+                  <option value="approver">Approver</option>
+                  <option value="admin">Admin (Vollzugriff)</option>
+                  <option value="auditor">Auditor (Read-Only)</option>
+                </select>
+                <input id="mem-limit" type="number" placeholder="Max EUR (leer = ∞)" class="bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-2.5 py-2 text-xs" />
+              </div>
+              <div>
+                <div class="text-[11px] font-medium text-[#5C6B78] mb-1">Erlaubte Projekt-Queues</div>
+                <div id="mem-project-checks" class="flex flex-wrap gap-1.5 text-xs"></div>
+              </div>
+              <input id="mem-oidc" placeholder="Optional: Keycloak / OIDC Gruppe (z. B. calmgate-ops)" class="w-full bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs mono" />
+              <button onclick="saveMember()" class="hg-btn w-full py-2 rounded-lg bg-[#1A2229] hover:bg-[#2C3844] text-white text-xs font-semibold">Mitglied speichern</button>
+            </div>
+
+            <!-- Keycloak / OIDC Power-User Card -->
+            <div class="bg-white rounded-2xl hairline p-5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-bold text-[#1A2229]">Keycloak / OIDC (Power-User)</h2>
+                <span id="oidc-badge" class="mono text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F2F5F8] text-[#5C6B78] border border-[#CFD8E2]">LOCAL RBAC</span>
+              </div>
+              <p class="text-xs text-[#5C6B78] leading-relaxed">
+                Für einfache Starts läuft CalmGate komplett ohne Keycloak. Für Enterprise-SSO & komplexe Gruppen-Strukturen startest du den optionalen Keycloak-Stack:
+              </p>
+              <pre class="mono text-[11px] bg-[#1A2229] text-[#E4EAF0] p-3 rounded-xl overflow-x-auto">docker compose --profile keycloak up -d
+
+# Env für CalmGate:
+CALMGATE_OIDC_ISSUER=http://keycloak:8080/realms/calmgate
+CALMGATE_OIDC_CLIENT_ID=calmgate-web
+CALMGATE_OIDC_ROLE_CLAIM=realm_access.roles</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW: POLICIES & THRESHOLDS -->
+    <section id="view-policy" class="hidden flex-1 overflow-y-auto p-5 lg:p-8">
+      <div class="max-w-5xl mx-auto space-y-5">
+        <div>
+          <p class="mono text-[10px] font-semibold uppercase tracking-widest text-[#6B7B8A]">Default-Deny Guardrails</p>
+          <h1 class="text-2xl font-bold tracking-tight text-[#1A2229] mt-0.5">Policies & Live-Schwellenwerte</h1>
+        </div>
+        <div class="bg-white rounded-2xl hairline p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-semibold text-sm text-[#1A2229]">MCP-Agent-Berechtigungen (Schutz vor KI-Auto-Approvals)</h2>
+              <p class="text-xs text-[#5C6B78] mt-0.5">Steuere granular, welche Funktionen KI-Agents über <code class="mono">POST /mcp</code> oder <code class="mono">stdio</code> ausführen dürfen. Jede Änderung wird Ed25519-signiert.</p>
+            </div>
+            <span class="mono text-[10px] px-2 py-0.5 rounded-full bg-[#F2F5F8] border border-[#DCE4EC] text-[#475569]">POST /mcp</span>
+          </div>
+          <div id="mcp-settings-box" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- SPAM & LOOP PROTECTION (RATE LIMITS + QUEUE CAP + DEDUPE) -->
+        <div class="bg-white rounded-2xl hairline p-5 space-y-3.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-sm text-[#1A2229]">Spam- &amp; Loop-Schutz (Rate Limits &amp; Queue-Cap)</h2>
+              <p class="text-xs text-[#5C6B78] mt-0.5">Schützt CalmGate vor fehlerhaften Endlos-Loops und DDoS (HTTP 429 mit <code class="mono">Retry-After</code>). Wert <code class="mono">0</code> deaktiviert das jeweilige Limit.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="spam-blocked-badge" class="mono text-[10px] px-2 py-0.5 rounded-full bg-[#F2F5F8] border border-[#DCE4EC] text-[#475569] tabular">0 geblockt</span>
+              <button id="spam-enabled-btn" type="button" onclick="toggleSpamEnabled()" class="mono text-[10px] font-bold px-2.5 py-1 rounded-lg border bg-[#2B6B4F] text-white border-[#2B6B4F]">AN</button>
+            </div>
+          </div>
+          <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div class="bg-[#FAFBFD] border border-[#DCE4EC] rounded-xl p-3">
+              <label class="text-[11px] font-medium text-[#5C6B78] block mb-1">Max / Min. pro Quelle</label>
+              <input id="spam-max-min" type="number" min="0" value="30" class="w-full bg-white border border-[#CFD8E2] rounded-lg px-2.5 py-1.5 text-xs mono tabular" />
+            </div>
+            <div class="bg-[#FAFBFD] border border-[#DCE4EC] rounded-xl p-3">
+              <label class="text-[11px] font-medium text-[#5C6B78] block mb-1">Max / Std. pro Projekt</label>
+              <input id="spam-max-hr" type="number" min="0" value="300" class="w-full bg-white border border-[#CFD8E2] rounded-lg px-2.5 py-1.5 text-xs mono tabular" />
+            </div>
+            <div class="bg-[#FAFBFD] border border-[#DCE4EC] rounded-xl p-3">
+              <label class="text-[11px] font-medium text-[#5C6B78] block mb-1">Max offene / Projekt (Cap)</label>
+              <input id="spam-max-pend" type="number" min="0" value="100" class="w-full bg-white border border-[#CFD8E2] rounded-lg px-2.5 py-1.5 text-xs mono tabular" />
+            </div>
+            <div class="bg-[#FAFBFD] border border-[#DCE4EC] rounded-xl p-3">
+              <label class="text-[11px] font-medium text-[#5C6B78] block mb-1">Duplikat-Sperre (Sek.)</label>
+              <input id="spam-dedupe" type="number" min="0" value="30" class="w-full bg-white border border-[#CFD8E2] rounded-lg px-2.5 py-1.5 text-xs mono tabular" />
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div id="spam-recent-box" class="text-[11px] text-[#6B7B8A]">Kein Loop oder Spam-Limit ausgelöst.</div>
+            <button type="button" onclick="saveSpamSettings()" class="hg-btn px-3.5 py-1.5 rounded-lg bg-[#1A2229] hover:bg-[#2C3844] text-white text-xs font-semibold">Limits speichern</button>
+          </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl hairline p-5">
+            <h2 class="font-semibold text-sm text-[#1A2229]">Live-Schwellenwerte</h2>
+            <p class="text-xs text-[#5C6B78] mt-0.5 mb-4">Sofort wirksam ohne Neustart — jede Änderung wird Ed25519-signiert.</p>
+            <div id="thresholds-box" class="space-y-2.5"></div>
+          </div>
+          <div class="space-y-4">
+            <div class="bg-white rounded-2xl hairline p-5">
+              <h2 class="font-semibold text-sm text-[#1A2229]">Aktive JIT-Freigaben (30 Min.)</h2>
+              <div id="jit-box" class="mt-3 space-y-2 text-xs text-[#5C6B78]"></div>
+            </div>
+            <div class="bg-white rounded-2xl hairline p-5">
+              <h2 class="font-semibold text-sm text-[#1A2229]">Gelernte „Approve & Remember“-Regeln</h2>
+              <div id="learned-box" class="mt-3 space-y-2 text-xs text-[#5C6B78]"></div>
+            </div>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl hairline p-5">
+          <h2 class="font-semibold text-sm text-[#1A2229] mb-3">Policy-Regeln (<span class="mono text-[#C66D19]">default: deny</span>)</h2>
+          <div id="rules-box" class="space-y-2"></div>
+        </div>
+
+        <!-- LIVE RUNTIME POLICY.YAML EDITOR (ADMIN) -->
+        <div class="bg-white rounded-2xl hairline p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-sm text-[#1A2229]">Runtime-Konfiguration (<code class="mono">policy.yaml</code> · Hot-Reload)</h2>
+              <p class="text-xs text-[#5C6B78] mt-0.5">Als Admin direkt hier bearbeiten oder automatisiert via <code class="mono">PUT /v1/config/policy-yaml</code> bzw. MCP (<code class="mono">calmgate_update_policy_yaml</code>) ohne Neustart anwenden.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="validatePolicyYaml()" class="hg-btn px-3 py-1.5 rounded-lg bg-[#F5F8FA] hover:bg-[#E8EEF3] border border-[#CFD8E2] text-xs font-medium text-[#1A2229]">Validieren (Dry-Run)</button>
+              <button type="button" onclick="savePolicyYaml()" class="hg-btn px-3 py-1.5 rounded-lg bg-[#1A2229] hover:bg-[#2C3844] text-white text-xs font-semibold">Live anwenden (Hot-Reload)</button>
+            </div>
+          </div>
+          <div id="policy-yaml-status" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
+          <textarea id="policy-yaml-editor" rows="14" spellcheck="false" class="w-full mono text-[12px] leading-relaxed bg-[#1A2229] text-[#EDF1F5] border border-[#2C3844] rounded-xl p-4 focus:outline-none focus:border-[#E8872A]"></textarea>
+        </div>
+
+        <!-- SCOPED API KEY MANAGEMENT (SHA-256) -->
+        <div class="bg-white rounded-2xl hairline p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-semibold text-sm text-[#1A2229]">API-Keys & Admin-Zugriff (SHA-256 gehasht)</h2>
+              <p class="text-xs text-[#5C6B78] mt-0.5">Erzeuge granulare API-Keys für API- &amp; MCP-Clients. Klartext-Keys werden nur einmal angezeigt; in der Datenbank liegt ausschließlich der SHA-256-Hash.</p>
+            </div>
+            <span class="mono text-[10px] px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]">SHA-256 · SCOPED</span>
+          </div>
+
+          <!-- One-time secret reveal banner -->
+          <div id="new-apikey-reveal" class="hidden rounded-xl bg-[#FEF5E7] border border-[#F2CE9B] p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-[#92400E]">Neuer API-Key erzeugt — jetzt kopieren (wird nicht erneut angezeigt!):</span>
+              <button type="button" onclick="document.getElementById('new-apikey-reveal').classList.add('hidden')" class="text-xs text-[#92400E]">✕</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <code id="new-apikey-secret" class="flex-1 mono text-xs bg-white border border-[#F2CE9B] rounded-lg px-3 py-2 text-[#1A2229] break-all select-all"></code>
+              <button type="button" onclick="copyNewApiKey()" class="px-3 py-2 rounded-lg bg-[#1A2229] text-white text-xs font-semibold shrink-0">Kopieren</button>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-12 gap-3 items-end bg-[#FAFBFD] border border-[#E6ECF2] rounded-xl p-3.5">
+            <div class="md:col-span-4">
+              <label class="text-[11px] font-medium text-[#5C6B78] block mb-1">Key-Name</label>
+              <input id="apikey-name" placeholder="z. B. Claude MCP Admin" class="w-full bg-white border border-[#CFD8E2] rounded-lg px-2.5 py-1.5 text-xs" />
+            </div>
+            <div class="md:col-span-5">
+              <label class="text-[11px] font-medium text-[#5C6B78] block mb-1">Scopes</label>
+              <div class="flex flex-wrap gap-2 text-[11px]">
+                <label class="inline-flex items-center gap-1"><input type="checkbox" class="apikey-scope accent-[#1A2229]" value="admin:config" /> <span class="mono">admin:config</span></label>
+                <label class="inline-flex items-center gap-1"><input type="checkbox" class="apikey-scope accent-[#1A2229]" value="approvals:read" checked /> <span class="mono">approvals:read</span></label>
+                <label class="inline-flex items-center gap-1"><input type="checkbox" class="apikey-scope accent-[#1A2229]" value="approvals:write" checked /> <span class="mono">approvals:write</span></label>
+                <label class="inline-flex items-center gap-1"><input type="checkbox" class="apikey-scope accent-[#1A2229]" value="approvals:decide" /> <span class="mono">approvals:decide</span></label>
+              </div>
+            </div>
+            <div class="md:col-span-3 flex items-center gap-2">
+              <select id="apikey-exp" class="bg-white border border-[#CFD8E2] rounded-lg px-2 py-1.5 text-xs flex-1">
+                <option value="30">30 Tage</option>
+                <option value="90" selected>90 Tage</option>
+                <option value="365">365 Tage</option>
+                <option value="">Kein Ablauf</option>
+              </select>
+              <button type="button" onclick="createApiKeyUi()" class="hg-btn px-3 py-1.5 rounded-lg bg-[#1A2229] hover:bg-[#2C3844] text-white text-xs font-semibold shrink-0">Erzeugen</button>
+            </div>
+          </div>
+
+          <div id="apikeys-list" class="divide-y divide-[#EEF2F6]"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL: NEW PROJECT / QUEUE -->
+  <div id="project-modal" class="hidden fixed inset-0 z-50 bg-[#1A2229]/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="hg-rise bg-white rounded-2xl hairline max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-[#1A2229]">Neues Projekt (eigene Queue)</h2>
+        <button onclick="closeNewProjectModal()" class="text-[#6B7B8A] hover:text-[#1A2229]">✕</button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-medium text-[#3B4854] block mb-1">Projektname</label>
+          <input id="new-proj-name" placeholder="z. B. ChatGPT Routine #2 — Angebote" class="w-full bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#3B4854] block mb-1">Quelle / System</label>
+          <select id="new-proj-source" class="w-full bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs">
+            <option value="n8n">n8n Workflow</option>
+            <option value="openclaw">OpenClaw Agent</option>
+            <option value="hermes">Hermes Agent</option>
+            <option value="claude">Claude / Claude Routine / MCP</option>
+            <option value="chatgpt">ChatGPT Routine / Custom GPT</option>
+            <option value="python_ts">Lokales Skript (Python / TS / cURL)</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-medium text-[#3B4854] block mb-1">Kurzbeschreibung</label>
+          <input id="new-proj-desc" placeholder="Wofür ist diese Queue zuständig?" class="w-full bg-[#F8FAFC] border border-[#CFD8E2] rounded-lg px-3 py-2 text-xs" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeNewProjectModal()" class="px-3.5 py-2 rounded-lg bg-[#F5F8FA] border border-[#CFD8E2] text-xs font-medium">Abbrechen</button>
+        <button onclick="createNewProject()" class="hg-btn px-4 py-2 rounded-lg bg-[#1A2229] text-white text-xs font-semibold">Projekt & API-Key erstellen</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentView = 'inbox';
+    let currentProjectId = 'all';
+    let currentFilter = 'pending';
+    let currentItems = [];
+    let allProjects = [];
+    let allMembers = [];
+    let activeApproverEmail = 'geschaeftsfuehrer@acme.de';
+    let selectedId = null;
+    let selectedBatch = new Set();
+    let pendingRemember = null;
+    let selectedSourceId = 'n8n';
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function fmtEur(n) {
+      return new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(Number(n || 0));
+    }
+
+    function showToast(msg, tone = 'ok') {
+      const stack = document.getElementById('toast-stack');
+      if (!stack) return;
+      const isErr = tone === 'err';
+      const isWarn = tone === 'warn';
+      const accent = isErr ? '#B43C2F' : isWarn ? '#E8872A' : '#2B6B4F';
+      const iconName = isErr ? 'alert' : isWarn ? 'bolt' : 'check';
+      const title = isErr ? 'Nicht möglich' : isWarn ? 'Zwischenstand' : 'Bestätigt';
+
+      const card = document.createElement('div');
+      card.className = 'pointer-events-auto hg-toast-enter relative overflow-hidden rounded-xl bg-[#1A2229] text-[#EDF1F5] border border-white/10 shadow-xl px-4 py-3 flex items-start gap-3';
+      card.innerHTML = `
+        <span class="w-1 absolute inset-y-0 left-0" style="background:${accent}"></span>
+        <span class="mt-0.5 shrink-0" style="color:${accent}">${hgIcon(iconName, 'w-4 h-4')}</span>
+        <div class="min-w-0 flex-1 text-xs leading-relaxed">
+          <div class="font-semibold text-white">${title}</div>
+          <div class="text-[#CBD5E1] mt-0.5">${esc(msg)}</div>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-[#94A3B8] hover:text-white text-xs p-0.5 shrink-0">✕</button>
+      `;
+      stack.appendChild(card);
+      setTimeout(() => {
+        card.style.transition = 'opacity 220ms ease, transform 220ms ease';
+        card.style.opacity = '0';
+        card.style.transform = 'translateY(8px)';
+        setTimeout(() => card.remove(), 230);
+      }, 4500);
+    }
+
+    function showRemember(suggestion) {
+      pendingRemember = suggestion;
+      document.getElementById('remember-text').innerHTML =
+        `<strong>Approve & Remember:</strong> ${suggestion.similar_count}× <code class="mono">${esc(suggestion.action)}</code> für <strong>${esc(suggestion.match_value)}</strong> freigegeben. Bis <strong>${fmtEur(suggestion.max_amount_eur)}</strong> künftig automatisch erlauben?`;
+      document.getElementById('remember-banner').classList.remove('hidden');
+    }
+    function hideRemember() {
+      document.getElementById('remember-banner').classList.add('hidden');
+      pendingRemember = null;
+    }
+    document.getElementById('remember-confirm').onclick = async () => {
+      if (!pendingRemember) return;
+      const r = await fetch('/v1/learned-rules', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ ...pendingRemember, created_by: activeApproverEmail })
+      });
+      if (r.ok) { showToast('Auto-Allow Regel gespeichert & im Audit-Ledger signiert.'); hideRemember(); }
+    };
+
+    // --- Navigation ---
+    function highlightNav(activeId) {
+      document.querySelectorAll('.nav-item').forEach(el => {
+        const isAct = el.id === activeId;
+        el.className = 'nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[13px] font-medium transition ' +
+          (isAct ? 'bg-[#1A2229] text-white' : 'text-[#3B4854] hover:bg-[#D8E1EA]');
+      });
+    }
+
+    function openInbox(projectId) {
+      currentView = 'inbox';
+      currentProjectId = projectId;
+      currentPage = 1;
+      ['inbox', 'connect', 'audit', 'team', 'policy'].forEach(v => {
+        document.getElementById('view-' + v).classList.toggle('hidden', v !== 'inbox');
+      });
+      highlightNav(projectId === 'all' ? 'nav-inbox-all' : 'nav-proj-' + projectId);
+      const proj = allProjects.find(p => p.id === projectId);
+      document.getElementById('inbox-queue-title').textContent = proj ? proj.name : 'Inbox · Alle Vorgänge';
+      document.getElementById('inbox-queue-sub').textContent = proj
+        ? `${hgSourceLabel(proj.source_type)} · ${proj.description || proj.id}`
+        : 'Tasten J / K zum Durchblättern';
+      selectedBatch.clear();
+      updateBatchBar();
+      loadApprovals();
+    }
+
+    function switchWorkspace(view) {
+      currentView = view;
+      ['inbox', 'connect', 'audit', 'team', 'policy'].forEach(v => {
+        document.getElementById('view-' + v).classList.toggle('hidden', v !== view);
+      });
+      highlightNav('nav-' + view);
+      if (view === 'connect') renderConnectHub();
+      if (view === 'audit') loadAudit();
+      if (view === 'team') loadMembers();
+      if (view === 'policy') loadPolicy();
+    }
+
+    function setFilter(f) {
+      currentFilter = f;
+      currentPage = 1;
+      inspectingStepItem = null;
+      selectedBatch.clear();
+      updateBatchBar();
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        const active = b.dataset.filter === f;
+        b.className = 'filter-btn px-2 py-1 rounded-md text-[11px] font-medium ' +
+          (active ? 'bg-[#1A2229] text-white font-semibold' : 'text-[#5C6B78] hover:bg-[#F2F5F8]');
+      });
+      loadApprovals();
+    }
+
+    // --- Projects ---
+    async function loadProjects() {
+      const r = await fetch('/v1/projects');
+      const data = await r.json();
+      allProjects = data.projects || [];
+      const nav = document.getElementById('project-nav-list');
+      nav.innerHTML = allProjects.map(p => {
+        const isAct = currentView === 'inbox' && currentProjectId === p.id;
+        return `<button onclick="openInbox('${p.id}')" id="nav-proj-${p.id}" class="nav-item w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[12px] font-medium transition ${isAct ? 'bg-[#1A2229] text-white' : 'text-[#3B4854] hover:bg-[#D8E1EA]'}">
+          <span class="flex items-center gap-2 min-w-0">
+            <span class="w-2 h-2 rounded-full shrink-0" style="background:${esc(p.color || '#1A2229')}"></span>
+            <span class="truncate">${esc(p.name)}</span>
+          </span>
+          <span class="flex items-center gap-1 shrink-0">
+            <span class="mono text-[9px] opacity-60">${esc(p.source_type)}</span>
+            ${p.pending_count > 0 ? `<span class="mono text-[10px] font-bold px-1.5 py-0.2 rounded ${isAct ? 'bg-white/20 text-white' : 'bg-[#FEF5E7] text-[#B45309]'} tabular">${p.pending_count}</span>` : ''}
+          </span>
+        </button>`;
+      }).join('');
+    }
+
+    function openNewProjectModal() { document.getElementById('project-modal').classList.remove('hidden'); }
+    function closeNewProjectModal() { document.getElementById('project-modal').classList.add('hidden'); }
+
+    async function createNewProject() {
+      const name = document.getElementById('new-proj-name').value.trim();
+      const source_type = document.getElementById('new-proj-source').value;
+      const description = document.getElementById('new-proj-desc').value.trim();
+      if (!name) return showToast('Bitte einen Projektnamen eingeben.', 'err');
+      const colors = { n8n: '#B43C2F', openclaw: '#E8872A', hermes: '#475569', claude: '#7C3AED', chatgpt: '#2B6B4F', python_ts: '#1A2229' };
+      const r = await fetch('/v1/projects', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ name, source_type, description, color: colors[source_type] || '#1A2229' })
+      });
+      const proj = await r.json();
+      if (r.ok) {
+        closeNewProjectModal();
+        document.getElementById('new-proj-name').value = '';
+        document.getElementById('new-proj-desc').value = '';
+        await loadProjects();
+        selectedSourceId = source_type;
+        switchWorkspace('connect');
+        document.getElementById('connect-project-select').value = proj.id;
+        renderConnectGuide();
+        showToast(`Projekt „${proj.name}“ inkl. eigenem API-Key erstellt.`);
+      }
+    }
+
+    // --- Members / Live RBAC Switcher ---
+    async function loadMembers() {
+      const r = await fetch('/v1/members');
+      const data = await r.json();
+      allMembers = data.members || [];
+      const sel = document.getElementById('active-user-select');
+      const prev = sel.value || activeApproverEmail;
+      sel.innerHTML = allMembers.map(m => `<option value="${esc(m.email)}">${esc(m.name)}</option>`).join('');
+      if (allMembers.some(m => m.email === prev)) sel.value = prev;
+      onUserSwitch(false);
+
+      // OIDC badge
+      const badge = document.getElementById('oidc-badge');
+      if (badge) {
+        badge.textContent = data.oidc?.enabled ? 'KEYCLOAK / OIDC AKTIV' : 'LOCAL RBAC (SIMPLE)';
+        badge.className = 'mono text-[10px] font-semibold px-2 py-0.5 rounded border ' +
+          (data.oidc?.enabled ? 'bg-[#EBF5F0] text-[#2B6B4F] border-[#B8DEC9]' : 'bg-[#F2F5F8] text-[#5C6B78] border-[#CFD8E2]');
+      }
+
+      // Team list
+      const list = document.getElementById('members-list');
+      if (list) {
+        list.innerHTML = allMembers.map(m => {
+          const scope = m.allowed_projects.includes('*') ? 'Alle Projekte' : m.allowed_projects.map(pid => allProjects.find(p => p.id === pid)?.name || pid).join(', ');
+          const limit = m.max_approval_eur === null ? 'Unlimitiert' : `Max ${fmtEur(m.max_approval_eur)}`;
+          return `<div class="px-5 py-3.5 flex items-start justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-[13px] font-semibold text-[#1A2229]">${esc(m.name)}</span>
+                <span class="mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#F2F5F8] text-[#3B4854] border border-[#CFD8E2]">${esc(m.role.toUpperCase())}</span>
+              </div>
+              <div class="text-xs text-[#6B7B8A] mt-0.5">${esc(m.email)}</div>
+              <div class="text-[11px] text-[#475569] mt-1">Queues: <strong>${esc(scope)}</strong> · Limit: <strong>${esc(limit)}</strong>${m.oidc_group ? ` · OIDC: <code class="mono">${esc(m.oidc_group)}</code>` : ''}</div>
+            </div>
+            <button onclick="deleteMember('${m.id}')" class="text-[11px] text-[#B43C2F] hover:underline shrink-0">Entfernen</button>
+          </div>`;
+        }).join('');
+      }
+
+      const checks = document.getElementById('mem-project-checks');
+      if (checks) {
+        checks.innerHTML = `<label class="inline-flex items-center gap-1 bg-[#F5F8FA] border border-[#CFD8E2] px-2 py-1 rounded"><input type="checkbox" class="mem-proj-cb" value="*" checked /> Alle</label>` +
+          allProjects.map(p => `<label class="inline-flex items-center gap-1 bg-[#F5F8FA] border border-[#CFD8E2] px-2 py-1 rounded"><input type="checkbox" class="mem-proj-cb" value="${p.id}" /> ${esc(p.name)}</label>`).join('');
+      }
+    }
+
+    function onUserSwitch(toast = true) {
+      const sel = document.getElementById('active-user-select');
+      activeApproverEmail = sel.value || 'geschaeftsfuehrer@acme.de';
+      const m = allMembers.find(u => u.email === activeApproverEmail);
+      const hint = document.getElementById('active-user-hint');
+      if (m && hint) {
+        const lim = m.max_approval_eur === null ? '∞' : fmtEur(m.max_approval_eur);
+        hint.textContent = `${m.role.toUpperCase()} · Limit ${lim}`;
+      }
+      if (toast && m) showToast(`Gewechselt zu ${m.name} (${m.role.toUpperCase()}).`);
+    }
+
+    async function saveMember() {
+      const name = document.getElementById('mem-name').value.trim();
+      const email = document.getElementById('mem-email').value.trim();
+      const role = document.getElementById('mem-role').value;
+      const limRaw = document.getElementById('mem-limit').value;
+      const oidc_group = document.getElementById('mem-oidc').value.trim() || null;
+      const allowed_projects = Array.from(document.querySelectorAll('.mem-proj-cb:checked')).map(el => el.value);
+      if (!name || !email) return showToast('Name und E-Mail erforderlich.', 'err');
+      const r = await fetch('/v1/members', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          name, email, role,
+          allowed_projects: allowed_projects.length ? allowed_projects : ['*'],
+          max_approval_eur: limRaw === '' ? null : Number(limRaw),
+          can_edit_policies: role === 'admin',
+          oidc_group
+        })
+      });
+      if (r.ok) {
+        showToast(`Mitglied ${name} gespeichert & im Audit-Ledger protokolliert.`);
+        document.getElementById('mem-name').value = '';
+        document.getElementById('mem-email').value = '';
+        loadMembers();
+      }
+    }
+
+    async function deleteMember(id) {
+      await fetch(`/v1/members/${id}`, { method: 'DELETE' });
+      showToast('Mitglied entfernt.');
+      loadMembers();
+    }
+
+    // --- Connect Hub ---
+    function renderConnectHub() {
+      const picker = document.getElementById('source-picker');
+      picker.innerHTML = HG_SOURCES.map(s => {
+        const active = s.id === selectedSourceId;
+        return `<button onclick="selectSource('${s.id}')" class="hg-btn text-left p-3 rounded-xl border transition ${active ? 'bg-[#1A2229] text-white border-[#1A2229]' : 'bg-white text-[#1A2229] border-[#CFD8E2] hover:bg-[#F5F8FA]'}">
+          <div class="mono text-[9px] uppercase tracking-wider ${active ? 'text-[#E8872A]' : 'text-[#6B7B8A]'}">${esc(s.badge)}</div>
+          <div class="text-sm font-bold mt-0.5">${esc(s.label)}</div>
+          <div class="text-[11px] mt-1 leading-snug ${active ? 'text-[#CBD5E1]' : 'text-[#5C6B78]'}">${esc(s.desc)}</div>
+        </button>`;
+      }).join('');
+
+      const sel = document.getElementById('connect-project-select');
+      const prev = sel.value;
+      sel.innerHTML = allProjects.map(p => `<option value="${p.id}">${esc(p.name)} (${esc(p.source_type)})</option>`).join('');
+      const match = allProjects.find(p => p.id === prev) || allProjects.find(p => p.source_type === selectedSourceId) || allProjects[0];
+      if (match) sel.value = match.id;
+      renderConnectGuide();
+    }
+
+    function selectSource(id) {
+      selectedSourceId = id;
+      renderConnectHub();
+    }
+
+    function renderConnectGuide() {
+      const pid = document.getElementById('connect-project-select').value;
+      const proj = allProjects.find(p => p.id === pid) || allProjects[0];
+      document.getElementById('connect-api-key').textContent = proj?.api_key || '—';
+      const g = hgBuildGuide(selectedSourceId, proj);
+      document.getElementById('connect-guide-body').innerHTML = `
+        <div>
+          <h2 class="text-base font-bold text-[#1A2229]">${esc(g.title)}</h2>
+          <ol class="mt-2.5 space-y-1.5 text-xs text-[#3B4854] list-decimal pl-5">
+            ${g.steps.map(st => `<li>${esc(st)}</li>`).join('')}
+          </ol>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="mono text-[11px] font-semibold text-[#5C6B78]">${esc(g.codeLabel)}</span>
+            <button onclick="copyGuideCode()" class="px-2.5 py-1 rounded bg-[#F5F8FA] hover:bg-[#E8EEF3] border border-[#CFD8E2] text-[11px] font-medium text-[#1A2229]">Code kopieren</button>
+          </div>
+          <pre id="connect-guide-code" class="mono text-[11.5px] leading-relaxed bg-[#1A2229] text-[#EDF1F5] p-4 rounded-xl overflow-x-auto">${esc(g.code)}</pre>
+        </div>
+      `;
+    }
+
+    function copyConnectKey() {
+      navigator.clipboard.writeText(document.getElementById('connect-api-key').textContent);
+      showToast('Projekt API-Key kopiert.');
+    }
+    function copyGuideCode() {
+      navigator.clipboard.writeText(document.getElementById('connect-guide-code').textContent);
+      showToast('Integrations-Snippet kopiert.');
+    }
+    async function sendProjectTest() {
+      const pid = document.getElementById('connect-project-select').value;
+      const r = await fetch(`/v1/projects/${pid}/test`, { method: 'POST' });
+      if (r.ok) {
+        await loadProjects();
+        openInbox(pid);
+        showToast('Live-Test-Vorgang in dieser Projekt-Queue eingegangen!');
+      }
+    }
+
+    // --- Inbox Queue & Detail ---
+    function riskDot(level) {
+      if (level === 'high') return '<span class="w-2 h-2 rounded-full bg-[#B43C2F] shrink-0"></span>';
+      if (level === 'low') return '<span class="w-2 h-2 rounded-full bg-[#2B6B4F] shrink-0"></span>';
+      return '<span class="w-2 h-2 rounded-full bg-[#E8872A] shrink-0"></span>';
+    }
+    function statusPill(status) {
+      const styles = {
+        pending: 'bg-[#FEF5E7] text-[#B45309] border-[#F2CE9B]',
+        approved: 'bg-[#EBF5F0] text-[#2B6B4F] border-[#B8DEC9]',
+        auto_allowed: 'bg-[#EBF5F0] text-[#2B6B4F] border-[#B8DEC9]',
+        denied: 'bg-[#FCEEEB] text-[#B43C2F] border-[#EEBCB5]',
+        auto_denied: 'bg-[#FCEEEB] text-[#B43C2F] border-[#EEBCB5]',
+        revise: 'bg-[#FEF5E7] text-[#B45309] border-[#F2CE9B]',
+        shadow_allowed: 'bg-[#EEF2F6] text-[#475569] border-[#CBD5E1]'
+      };
+      return `<span class="mono px-2 py-0.5 rounded text-[10px] font-semibold border ${styles[status] || ''}">${esc(status)}</span>`;
+    }
+
+    function toggleBatch(id, checked, ev) {
+      ev.stopPropagation();
+      if (checked) selectedBatch.add(id); else selectedBatch.delete(id);
+      updateBatchBar();
+    }
+    function updateBatchBar() {
+      document.getElementById('batch-count').textContent = selectedBatch.size;
+      document.getElementById('batch-bar').classList.toggle('hidden', selectedBatch.size === 0);
+    }
+
+    async function runBatchApprove() {
+      const r = await fetch('/v1/approvals/batch-approve', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ approval_ids: Array.from(selectedBatch), approver: activeApproverEmail })
+      });
+      const data = await r.json();
+      if (r.ok) {
+        showToast(`${data.processed} Vorgänge gesammelt freigegeben.`);
+        selectedBatch.clear(); updateBatchBar();
+        if (data.remember_suggestion) showRemember(data.remember_suggestion);
+        await loadProjects();
+        loadApprovals();
+      } else { showToast(data.detail || 'Batch-Fehler', 'err'); }
+    }
+
+    let dockMode = 'default'; // 'default' | 'otp' | 'revise' | 'deny'
+    let selectedChoiceValue = null;
+    let activeRunCache = {};
+    let inspectingStepItem = null;
+
+    function selectItem(id) {
+      selectedId = id;
+      dockMode = 'default';
+      selectedChoiceValue = null;
+      inspectingStepItem = null;
+      renderQueue();
+      renderDetail();
+    }
+
+    function selectChoice(val) {
+      selectedChoiceValue = val;
+      document.querySelectorAll('[data-choice-val]').forEach(el => {
+        const isSel = el.getAttribute('data-choice-val') === val;
+        el.classList.toggle('border-[#E8872A]', isSel);
+        el.classList.toggle('bg-[#FFF9F2]', isSel);
+        el.classList.toggle('border-[#DCE4EC]', !isSel);
+        el.classList.toggle('bg-white', !isSel);
+        const dot = el.querySelector('.hg-choice-dot');
+        if (dot) {
+          dot.classList.toggle('bg-[#E8872A]', isSel);
+          dot.classList.toggle('border-[#E8872A]', isSel);
+          dot.classList.toggle('border-[#CBD5E1]', !isSel);
+        }
+      });
+    }
+
+    function inspectPipelineStep(stepId) {
+      const base = currentItems.find(i => i.id === selectedId);
+      if (!base) return;
+      if (stepId === base.id) {
+        inspectingStepItem = null;
+        renderDetail();
+        return;
+      }
+      const steps = activeRunCache[base.run_id] || [];
+      const found = steps.find(s => s.id === stepId);
+      if (found) {
+        inspectingStepItem = found;
+        renderDetail();
+      }
+    }
+
+    async function retriggerGate(approvalId) {
+      const r = await fetch(`/v1/approvals/${approvalId}/retrigger`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actor: activeApproverEmail, reason: 'Manuell aus der Pipeline-Ansicht erneut ausgelöst' })
+      });
+      const data = await r.json();
+      if (!r.ok) { showToast(data.detail || 'Re-Trigger fehlgeschlagen', 'err'); return; }
+      activeRunCache = {};
+      inspectingStepItem = null;
+      selectedId = approvalId;
+      showToast('Pipeline-Schritt erneut geöffnet — du kannst jetzt neu entscheiden.', 'ok');
+      await loadProjects();
+      await loadApprovals();
+    }
+
+    async function fetchRunSteps(runId) {
+      if (!runId) return [];
+      if (activeRunCache[runId]) return activeRunCache[runId];
+      try {
+        const r = await fetch(`/v1/runs/${encodeURIComponent(runId)}`);
+        if (!r.ok) return [];
+        const data = await r.json();
+        activeRunCache[runId] = data.steps || [];
+        return activeRunCache[runId];
+      } catch {
+        return [];
+      }
+    }
+
+    let pipelineViewMode = 'focus'; // 'focus' | 'full' (Gesamtansicht mit Highlight)
+    const previewFormatOverrides = {};
+
+    function setPipelineViewMode(mode) {
+      pipelineViewMode = mode;
+      renderDetail();
+    }
+
+    function setAssetPreviewFormat(key, fmt) {
+      previewFormatOverrides[key] = fmt;
+      renderDetail();
+    }
+
+    function fmtRelativeAge(unixSec) {
+      if (!unixSec) return '';
+      const diff = Math.max(0, Math.floor(Date.now() / 1000) - Number(unixSec));
+      if (diff < 60) return 'gerade eben';
+      const mins = Math.floor(diff / 60);
+      if (mins < 60) return `vor ${mins} Min.`;
+      const hrs = Math.floor(mins / 60);
+      if (hrs < 24) return `vor ${hrs} Std.`;
+      const days = Math.floor(hrs / 24);
+      if (days === 1) return 'vor 1 Tag';
+      if (days < 7) return `vor ${days} Tagen`;
+      const weeks = Math.floor(days / 7);
+      if (weeks === 1) return 'vor 1 Woche';
+      if (weeks < 5) return `vor ${weeks} Wochen`;
+      const months = Math.floor(days / 30);
+      return months === 1 ? 'vor 1 Monat' : `vor ${months} Monaten`;
+    }
+
+    function fmtTimeoutRemaining(expiresAt, onExpire) {
+      if (!expiresAt) return '';
+      const rem = Number(expiresAt) - Math.floor(Date.now() / 1000);
+      const actionLabel = onExpire === 'approve' ? 'Auto-Approve' : 'Auto-Decline';
+      if (rem <= 0) return `${actionLabel} fällig`;
+      const mins = Math.ceil(rem / 60);
+      if (mins < 60) return `${actionLabel} in ${mins} Min.`;
+      const hrs = Math.ceil(mins / 60);
+      if (hrs < 48) return `${actionLabel} in ${hrs} Std.`;
+      return `${actionLabel} in ${Math.ceil(hrs / 24)} Tagen`;
+    }
+
+    function fmtBytes(n) {
+      if (!n && n !== 0) return '';
+      if (n < 1024) return `${n} B`;
+      if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+      return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function renderAssetCard(asset, idx = 0) {
+      const t = (asset.type || 'text').toLowerCase();
+      const fmtKey = `${selectedId || 'x'}_${t}_${idx}_${(asset.label || '').slice(0, 16)}`;
+      if (t === 'image' && asset.url) {
+        const fmt = previewFormatOverrides[fmtKey] || asset.preview_format || 'fit';
+        const imgCls = {
+          fit: 'w-full h-auto block bg-white',
+          '16:9': 'w-full aspect-video object-cover block bg-white',
+          '1:1': 'w-full max-w-sm mx-auto aspect-square object-cover block bg-white rounded-lg my-2',
+          '4:5': 'w-full max-w-xs mx-auto aspect-[4/5] object-cover block bg-white rounded-lg my-2'
+        }[fmt] || 'w-full h-auto block bg-white';
+        const opts = [
+          { id: 'fit', label: 'Original' },
+          { id: '16:9', label: '16:9' },
+          { id: '1:1', label: '1:1' },
+          { id: '4:5', label: '4:5' }
+        ];
+        return `<div class="rounded-xl border border-[#DCE4EC] bg-[#FAFBFD] overflow-hidden">
+          <div class="px-3 py-1.5 bg-[#FAFBFD] border-b border-[#EEF2F6] flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-medium text-[#475569] truncate">${esc(asset.label || 'Bild-Vorschau')}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${opts.map(o => `<button type="button" onclick="setAssetPreviewFormat('${esc(fmtKey).replace(/'/g, "\\'")}', '${o.id}')" class="mono text-[9px] px-1.5 py-0.5 rounded ${fmt === o.id ? 'bg-[#1A2229] text-white font-bold' : 'text-[#6B7B8A] hover:bg-[#E8EEF3]'}">${o.label}</button>`).join('')}
+              <a href="${esc(asset.url)}" target="_blank" title="Vollbild öffnen" class="mono text-[10px] text-[#5C6B78] hover:text-[#1A2229] px-1">↗</a>
+            </div>
+          </div>
+          <div class="bg-[#F4F7FA]">
+            <img src="${esc(asset.url)}" alt="${esc(asset.label || 'Asset')}" class="${imgCls}" />
+          </div>
+        </div>`;
+      }
+      if (t === 'html' || t === 'richtext' || asset.mime_type === 'text/html') {
+        const fmt = previewFormatOverrides[fmtKey] || asset.preview_format || 'desktop';
+        const htmlDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;background:#fff;font-family:Inter,system-ui,sans-serif;}</style></head><body>${asset.content || ''}</body></html>`;
+        const safeSrcDoc = htmlDoc.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+        const opts = [
+          { id: 'desktop', label: 'Desktop' },
+          { id: 'mobile', label: 'Mobile' },
+          { id: 'full', label: 'Voll' },
+          { id: 'source', label: 'HTML' }
+        ];
+        let bodyHtml = '';
+        if (fmt === 'source') {
+          bodyHtml = `<pre class="mono text-[11px] leading-relaxed bg-[#1A2229] text-[#EDF1F5] p-4 overflow-x-auto max-h-72">${esc(asset.content || '')}</pre>`;
+        } else if (fmt === 'mobile') {
+          bodyHtml = `<div class="bg-[#EDF1F5] py-4 px-3 flex justify-center"><div class="w-[375px] max-w-full rounded-2xl border-2 border-[#CBD5E1] bg-white overflow-hidden shadow-sm"><iframe sandbox="" srcdoc="${safeSrcDoc}" class="w-full min-h-[260px] border-0 bg-white block"></iframe></div></div>`;
+        } else if (fmt === 'desktop') {
+          bodyHtml = `<div class="bg-[#F4F7FA] py-3 px-3 flex justify-center"><div class="w-[620px] max-w-full rounded-lg border border-[#DCE4EC] bg-white overflow-hidden shadow-xs"><iframe sandbox="" srcdoc="${safeSrcDoc}" class="w-full min-h-[240px] border-0 bg-white block"></iframe></div></div>`;
+        } else {
+          bodyHtml = `<iframe sandbox="" srcdoc="${safeSrcDoc}" class="w-full min-h-[240px] border-0 bg-white block"></iframe>`;
+        }
+        return `<div class="sm:col-span-2 rounded-xl border border-[#DCE4EC] bg-white overflow-hidden">
+          <div class="px-3.5 py-2 bg-[#FAFBFD] border-b border-[#EEF2F6] flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-semibold text-[#1A2229]">${esc(asset.label || 'HTML / E-Mail Vorschau')}</span>
+            <div class="flex items-center gap-1 shrink-0">
+              ${opts.map(o => `<button type="button" onclick="setAssetPreviewFormat('${esc(fmtKey).replace(/'/g, "\\'")}', '${o.id}')" class="mono text-[9px] px-1.5 py-0.5 rounded ${fmt === o.id ? 'bg-[#1A2229] text-white font-bold' : 'text-[#6B7B8A] hover:bg-[#E8EEF3]'}">${o.label}</button>`).join('')}
+            </div>
+          </div>
+          ${bodyHtml}
+          <div class="px-3.5 py-2 bg-[#FAFBFD] border-t border-[#EEF2F6] text-[11px] text-[#6B7B8A]">
+            Änderung gewünscht? Per MCP (<code class="mono text-[#475569]">calmgate_update_draft</code>) oder „Zur Korrektur“ überarbeiten lassen.
+          </div>
+        </div>`;
+      }
+      if (t === 'pdf' || asset.mime_type === 'application/pdf') {
+        return `<div class="sm:col-span-2 rounded-xl border border-[#DCE4EC] bg-white overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-[#FAFBFD] border-b border-[#EEF2F6] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FCEEEB] text-[#B43C2F] border border-[#EEBCB5]">PDF</span>
+              <span class="text-xs font-semibold text-[#1A2229] truncate">${esc(asset.label || asset.filename || 'PDF-Dokument')}</span>
+              ${asset.size_bytes ? `<span class="mono text-[10px] text-[#8494A3]">${fmtBytes(asset.size_bytes)}</span>` : ''}
+            </div>
+            ${asset.url ? `<div class="flex items-center gap-2 shrink-0">
+              <a href="${esc(asset.url)}" target="_blank" class="mono text-[10px] font-semibold text-[#1A2229] hover:underline">Öffnen ↗</a>
+              <a href="${esc(asset.url)}" download="${esc(asset.filename || 'document.pdf')}" class="px-2 py-0.5 rounded bg-[#1A2229] text-white text-[10px] font-medium">Download</a>
+            </div>` : ''}
+          </div>
+          ${asset.url ? `<iframe src="${esc(asset.url)}" class="w-full h-64 border-0 bg-[#F4F7FA] block"></iframe>` : ''}
+        </div>`;
+      }
+      if (t === 'spreadsheet' || t === 'excel' || t === 'csv' || (asset.filename && /\.(xlsx|xls|csv)$/i.test(asset.filename))) {
+        const rows = Array.isArray(asset.preview_rows) ? asset.preview_rows : [];
+        const tableHtml = rows.length ? `
+          <div class="overflow-x-auto border-t border-[#EEF2F6]">
+            <table class="w-full text-left text-[11px] border-collapse">
+              <thead>
+                <tr class="bg-[#F8FAFC] border-b border-[#E6ECF2]">
+                  ${rows[0].map(h => `<th class="px-3 py-1.5 font-semibold text-[#475569] whitespace-nowrap">${esc(h)}</th>`).join('')}
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[#EEF2F6]">
+                ${rows.slice(1).map(r => `<tr class="hover:bg-[#FAFBFD]">${r.map(c => `<td class="px-3 py-1.5 text-[#1A2229] whitespace-nowrap tabular">${esc(c)}</td>`).join('')}</tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '';
+        return `<div class="sm:col-span-2 rounded-xl border border-[#DCE4EC] bg-white overflow-hidden">
+          <div class="px-3.5 py-2.5 bg-[#FAFBFD] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]">EXCEL / CSV</span>
+              <span class="text-xs font-semibold text-[#1A2229] truncate">${esc(asset.label || asset.filename || 'Tabelle')}</span>
+              ${asset.size_bytes ? `<span class="mono text-[10px] text-[#8494A3]">${fmtBytes(asset.size_bytes)}</span>` : ''}
+            </div>
+            ${asset.url ? `<a href="${esc(asset.url)}" download="${esc(asset.filename || 'data.csv')}" class="px-2.5 py-1 rounded bg-[#1A2229] text-white text-[10px] font-medium shrink-0">Herunterladen</a>` : ''}
+          </div>
+          ${tableHtml}
+        </div>`;
+      }
+      if (t === 'file' && asset.url) {
+        return `<div class="sm:col-span-2 rounded-xl border border-[#DCE4EC] bg-[#FAFBFD] px-3.5 py-3 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#EEF2F6] text-[#475569] border border-[#CBD5E1]">DATEI</span>
+            <div class="min-w-0">
+              <div class="text-xs font-semibold text-[#1A2229] truncate">${esc(asset.label || asset.filename || 'Anhang')}</div>
+              <div class="mono text-[10px] text-[#8494A3] truncate">${esc(asset.mime_type || '')} ${asset.size_bytes ? '· ' + fmtBytes(asset.size_bytes) : ''} ${asset.sha256 ? '· ' + esc(asset.sha256.slice(0, 12)) + '…' : ''}</div>
+            </div>
+          </div>
+          <a href="${esc(asset.url)}" download="${esc(asset.filename || 'attachment')}" class="px-2.5 py-1 rounded bg-[#1A2229] text-white text-[10px] font-medium shrink-0">Download</a>
+        </div>`;
+      }
+      return `<div class="rounded-xl border border-[#DCE4EC] bg-[#FAFBFD] p-3.5">
+        ${asset.label ? `<div class="mono text-[10px] font-semibold uppercase tracking-wider text-[#6B7B8A] mb-1.5">${esc(asset.label)}</div>` : ''}
+        <div class="text-xs text-[#1A2229] leading-relaxed whitespace-pre-wrap">${esc(asset.content || asset.url || '')}</div>
+      </div>`;
+    }
+
+    function renderPipelineBar(baseItem, viewItem, runSteps) {
+      const names = (baseItem.pipeline_steps && baseItem.pipeline_steps.length) ? baseItem.pipeline_steps : [];
+      if (names.length < 2) return '';
+      const stepByIdx = {};
+      (runSteps || []).forEach(s => { stepByIdx[Number(s.step_index || 1)] = s; });
+
+      const doneCount = (runSteps || []).filter(s => s.status === 'approved' || s.status === 'auto_allowed').length;
+      const openCount = (runSteps || []).filter(s => s.status === 'pending').length;
+
+      const stagesHtml = names.map((label, i) => {
+        const idx = i + 1;
+        const stepObj = stepByIdx[idx];
+        const isViewing = stepObj && stepObj.id === viewItem.id;
+        let dot = `<span class="w-4 h-4 rounded-full border border-dashed border-[#CBD5E1] text-[9px] text-[#94A3B8] flex items-center justify-center mono">${idx}</span>`;
+        let pillCls = 'bg-transparent border-dashed border-[#DCE4EC] text-[#94A3B8] cursor-default';
+        let subTag = '';
+        if (stepObj) {
+          if (stepObj.status === 'approved' || stepObj.status === 'auto_allowed') {
+            dot = `<span class="w-4 h-4 rounded-full ${isViewing ? 'bg-[#2B6B4F] text-white' : 'bg-[#D7ECE0] text-[#2B6B4F]'} flex items-center justify-center">${hgIcon('check', 'w-2.5 h-2.5')}</span>`;
+            pillCls = isViewing
+              ? 'bg-[#EBF5F0] border-[#2B6B4F] text-[#1F4E3A] ring-2 ring-[#2B6B4F]/15 cursor-pointer'
+              : 'bg-[#F5FAF7] border-[#DCECE3] text-[#4E7562] hover:bg-[#EBF5F0] cursor-pointer';
+          } else if (stepObj.status === 'pending') {
+            dot = isViewing
+              ? '<span class="w-2.5 h-2.5 rounded-full bg-[#E8872A] ring-4 ring-[#E8872A]/25"></span>'
+              : '<span class="w-2 h-2 rounded-full bg-[#E8872A]"></span>';
+            pillCls = isViewing
+              ? 'bg-[#1A2229] border-[#1A2229] text-white shadow-sm cursor-pointer'
+              : 'bg-[#FFF9F2] border-[#F2CE9B] text-[#9A4E08] hover:border-[#E8872A] cursor-pointer';
+            subTag = isViewing
+              ? '<span class="mono text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded bg-[#E8872A] text-[#1A2229]">JETZT</span>'
+              : '<span class="mono text-[9px] font-semibold uppercase text-[#C26A16]">OFFEN</span>';
+          } else {
+            dot = '<span class="w-2.5 h-2.5 rounded-full bg-[#B43C2F]"></span>';
+            pillCls = isViewing
+              ? 'bg-[#FCEEEB] border-[#B43C2F] text-[#8F281D] cursor-pointer'
+              : 'bg-white border-[#EEBCB5] text-[#8F281D] hover:bg-[#FCEEEB]/60 cursor-pointer';
+          }
+        }
+        const clickAttr = stepObj ? `onclick="inspectPipelineStep('${stepObj.id}')"` : '';
+        const connectorCls = (stepObj && (stepObj.status === 'approved' || stepObj.status === 'auto_allowed')) ? 'bg-[#B8DEC9]' : 'bg-[#E2E8F0]';
+        const connector = i < names.length - 1 ? `<span class="w-3.5 h-[1.5px] ${connectorCls} shrink-0"></span>` : '';
+        return `<button type="button" ${clickAttr} class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium transition shrink-0 ${pillCls}">
+          ${dot}
+          <span>${esc(label)}</span>
+          ${subTag}
+        </button>${connector}`;
+      }).join('');
+
+      const isInspectingPast = inspectingStepItem && inspectingStepItem.id !== baseItem.id;
+      const canRetrigger = viewItem.allow_retrigger && viewItem.status !== 'pending';
+
+      return `
+        <div class="rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-xs font-semibold text-[#1A2229] truncate">${esc(baseItem.run_title || baseItem.run_id)}</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <div class="inline-flex rounded-lg bg-white border border-[#DCE4EC] p-0.5 text-[10px]">
+                <button type="button" onclick="setPipelineViewMode('focus')" class="px-2 py-0.5 rounded-md font-semibold transition ${pipelineViewMode === 'focus' ? 'bg-[#1A2229] text-white' : 'text-[#5C6B78] hover:text-[#1A2229]'}">Fokus</button>
+                <button type="button" onclick="setPipelineViewMode('full')" class="px-2 py-0.5 rounded-md font-semibold transition ${pipelineViewMode === 'full' ? 'bg-[#1A2229] text-white' : 'text-[#5C6B78] hover:text-[#1A2229]'}">Gesamtansicht (Highlight)</button>
+              </div>
+              <div class="hidden sm:flex items-center gap-1.5 mono text-[10px] tabular">
+                <span class="text-[#2B6B4F] font-semibold">${doneCount} fertig</span>
+                <span class="text-[#CBD5E1]">·</span>
+                <span class="${openCount > 0 ? 'text-[#B45309] font-semibold' : 'text-[#6B7B8A]'}">${openCount > 0 ? `${openCount} offen` : 'erledigt'}</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1 overflow-x-auto pb-0.5">${stagesHtml}</div>
+          ${(isInspectingPast || canRetrigger) ? `
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-[#E6ECF2] text-[11px]">
+              <span class="text-[#475569]">${isInspectingPast ? `Archiv-Ansicht: <strong>${esc(viewItem.step_name || 'Bereits erledigter Schritt')}</strong> (fertiggestellt)` : 'Dieser Schritt ist bereits erledigt — bei Bedarf kannst du ihn neu öffnen.'}</span>
+              <div class="flex items-center gap-2">
+                ${canRetrigger ? `<button onclick="retriggerGate('${viewItem.id}')" class="hg-btn px-2.5 py-1 rounded-lg bg-white hover:bg-[#FEF5E7] border border-[#F2CE9B] text-[#B45309] font-semibold">↺ Neu ausführen</button>` : ''}
+                ${isInspectingPast ? `<button onclick="inspectPipelineStep('${baseItem.id}')" class="hg-btn px-2.5 py-1 rounded-lg bg-[#1A2229] text-white font-medium">Zur offenen Aufgabe →</button>` : ''}
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function setDockMode(mode) {
+      dockMode = mode;
+      renderDock();
+      setTimeout(() => {
+        if (mode === 'otp') document.getElementById('dock-otp-input')?.focus();
+        if (mode === 'revise') document.getElementById('dock-guidance-input')?.focus();
+        if (mode === 'deny') document.getElementById('dock-deny-input')?.focus();
+      }, 40);
+    }
+
+    function renderDock() {
+      const dock = document.getElementById('decision-dock');
+      if (!dock) return;
+      const baseItem = currentItems.find(i => i.id === selectedId);
+      const item = inspectingStepItem || baseItem;
+      if (!item || item.status !== 'pending') {
+        dock.innerHTML = '';
+        dock.classList.add('hidden');
+        return;
+      }
+      dock.classList.remove('hidden');
+      const info = hgDescribe(item);
+      const hasEdits = (item.editable_fields || []).length > 0;
+      const needsOtp = item.require_step_up === 'otp';
+
+      if (dockMode === 'otp') {
+        dock.innerHTML = `
+          <div class="max-w-2xl mx-auto hg-drawer-open flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <div class="w-9 h-9 rounded-full bg-[#FEF5E7] border border-[#F2CE9B] text-[#B45309] flex items-center justify-center shrink-0">
+                ${hgIcon('lock', 'w-4 h-4')}
+              </div>
+              <div>
+                <div class="text-[13px] font-semibold text-[#1A2229]">6-stelligen Bestätigungscode eingeben</div>
+                <div class="text-xs text-[#5C6B78]">
+                  Pflicht ab €500${item.otp_code ? ` · Demo-Code: <span class="mono font-bold text-[#1A2229] bg-[#FEF5E7] px-1.5 py-0.5 rounded border border-[#F2CE9B]">${esc(item.otp_code)}</span>` : ''}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="dock-otp-input" placeholder="000000" maxlength="6" onkeydown="if(event.key==='Enter') decide('${item.id}','approved',false)" class="mono w-32 bg-[#F8FAFC] border border-[#D97706] rounded-xl px-3 py-2.5 text-sm text-[#1A2229] text-center tracking-widest font-bold focus:outline-none focus:ring-2 focus:ring-[#E8872A]/30" />
+              <button onclick="setDockMode('default')" class="hg-btn px-3 py-2.5 rounded-xl text-xs font-medium text-[#5C6B78] hover:bg-[#F2F5F8]">Zurück</button>
+              <button onclick="decide('${item.id}', 'approved', false)" class="hg-btn inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#1A2229] hover:bg-[#2C3844] text-white text-xs font-semibold">
+                ${hgIcon('check', 'w-4 h-4')} Bestätigen
+              </button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (dockMode === 'revise') {
+        dock.innerHTML = `
+          <div class="max-w-2xl mx-auto hg-drawer-open space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[#1A2229]">Feedback an die KI — sie erstellt direkt eine überarbeitete v${item.version + 1}</span>
+              <button onclick="setDockMode('default')" class="text-[#6B7B8A] hover:text-[#1A2229]">Abbrechen</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="dock-guidance-input" placeholder="z. B. Kein 15% Rabatt anbieten, bitte nur 5% Gutschein…" onkeydown="if(event.key==='Enter') decide('${item.id}','revise',false)" class="flex-1 bg-[#F8FAFC] border border-[#CFD8E2] rounded-xl px-3.5 py-2.5 text-[13px] text-[#1A2229] focus:outline-none focus:border-[#E8872A]" />
+              <button onclick="decide('${item.id}', 'revise', false)" class="hg-btn inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#E8872A] hover:bg-[#D1751E] text-white text-xs font-semibold shrink-0">
+                ${hgIcon('edit', 'w-3.5 h-3.5')} Zur Korrektur senden
+              </button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (dockMode === 'deny') {
+        dock.innerHTML = `
+          <div class="max-w-2xl mx-auto hg-drawer-open space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-[#8F281D]">Vorgang endgültig ablehnen?</span>
+              <button onclick="setDockMode('default')" class="text-[#6B7B8A] hover:text-[#1A2229]">Abbrechen</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="dock-deny-input" placeholder="Optionaler Grund für das Audit-Log…" onkeydown="if(event.key==='Enter') decide('${item.id}','denied',false)" class="flex-1 bg-[#F8FAFC] border border-[#EEBCB5] rounded-xl px-3.5 py-2.5 text-[13px] text-[#1A2229] focus:outline-none focus:border-[#B43C2F]" />
+              <button onclick="decide('${item.id}', 'denied', false)" class="hg-btn inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#B43C2F] hover:bg-[#993025] text-white text-xs font-semibold shrink-0">
+                ${hgIcon('close', 'w-3.5 h-3.5')} Endgültig ablehnen
+              </button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      // Default clean, spacious decision dock
+      const reqCount = Number(item.required_approvals || 1);
+      const signedList = item.approvals_list || [];
+      const alreadySignedByMe = signedList.some(a => String(a.approver || '').toLowerCase() === activeApproverEmail.toLowerCase());
+      const approveLabel = reqCount > 1
+        ? (needsOtp ? `Mit Code gegenzeichnen (${signedList.length}/${reqCount})` : `Gegenzeichnen (${signedList.length}/${reqCount})`)
+        : (needsOtp ? 'Mit Code freigeben' : (hasEdits ? 'Änderungen freigeben' : 'Freigeben'));
+
+      dock.innerHTML = `
+        <div class="max-w-2xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0 flex-1 hidden sm:block">
+            <div class="text-xs font-medium text-[#5C6B78] truncate">
+              ${alreadySignedByMe ? `Du hast bereits freigegeben (${signedList.length}/${reqCount}) — warte auf eine weitere Person.` : esc(info.nextStep)}
+            </div>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <button onclick="setDockMode('deny')" class="hg-btn px-3.5 py-2.5 rounded-xl text-xs font-semibold text-[#B43C2F] hover:bg-[#FCEEEB] transition">
+              Ablehnen
+            </button>
+            <button onclick="setDockMode('revise')" class="hg-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-[#F5F8FA] hover:bg-[#E8EEF3] border border-[#D2DCE5] text-xs font-semibold text-[#1A2229]">
+              ${hgIcon('edit', 'w-3.5 h-3.5')} Korrektur
+            </button>
+            <button ${alreadySignedByMe ? 'disabled' : ''} onclick="${needsOtp ? `setDockMode('otp')` : `decide('${item.id}', 'approved', false)`}" class="hg-btn flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl ${alreadySignedByMe ? 'bg-[#94A3B8] cursor-not-allowed' : 'bg-[#1A2229] hover:bg-[#2C3844]'} text-white text-xs font-semibold shadow-sm">
+              ${hgIcon(needsOtp ? 'lock' : 'check', 'w-4 h-4')}
+              ${alreadySignedByMe ? `Bereits signiert (${signedList.length}/${reqCount})` : approveLabel}
+            </button>
+          </div>
+        </div>`;
+    }
+
+    async function renderDetail() {
+      const panel = document.getElementById('detail-panel');
+      const baseItem = currentItems.find(i => i.id === selectedId) || currentItems[0];
+      if (!baseItem) {
+        panel.innerHTML = `<div class="flex-1 flex flex-col items-center justify-center p-12 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-[#EBF5F0] text-[#2B6B4F] flex items-center justify-center mb-3">${hgIcon('check', 'w-6 h-6')}</div>
+          <div class="text-base font-semibold text-[#1A2229]">Inbox Zero</div>
+          <p class="text-xs text-[#6B7B8A] mt-1">Alle Vorgänge in dieser Queue sind bearbeitet.</p>
+        </div>`;
+        return;
+      }
+      selectedId = baseItem.id;
+      const item = (inspectingStepItem && inspectingStepItem.run_id === baseItem.run_id) ? inspectingStepItem : baseItem;
+      const hasPipeline = (baseItem.pipeline_steps && baseItem.pipeline_steps.length > 1);
+      const runSteps = hasPipeline ? await fetchRunSteps(baseItem.run_id) : [];
+      if (selectedId !== baseItem.id) return; // stale async guard
+
+      const isPending = item.status === 'pending';
+      const info = hgDescribe(item);
+      const proj = allProjects.find(p => p.id === item.project_id);
+      const editableSet = new Set(item.editable_fields || []);
+      const displayPayload = item.edited_payload || item.payload;
+      const fields = (item.display_fields && item.display_fields.length) ? item.display_fields : Object.keys(displayPayload);
+      const readOnlyFields = fields.filter(k => !(isPending && editableSet.has(k)));
+      const editFields = fields.filter(k => isPending && editableSet.has(k));
+      const heroAmt = displayPayload.amount_eur ?? displayPayload.deal_value_eur;
+      const reqApprovals = Number(item.required_approvals || 1);
+      const signedList = item.approvals_list || [];
+      const pipelineBarHtml = hasPipeline ? renderPipelineBar(baseItem, item, runSteps) : '';
+
+      // Full-Pipeline Story View with Active Step Highlight (especially great for Social Media & Content Pipelines!)
+      const isFullPipelineView = hasPipeline && pipelineViewMode === 'full';
+      const fullPipelineStoryHtml = isFullPipelineView ? `
+        <div class="space-y-4">
+          ${runSteps.map(step => {
+            const isCurrent = step.id === item.id;
+            const isDone = step.status === 'approved' || step.status === 'auto_allowed';
+            const stepPayload = step.edited_payload || step.payload || {};
+            const stepAssets = step.assets || [];
+            if (isCurrent) {
+              return `<div class="rounded-2xl border-2 border-[#E8872A] bg-white shadow-md p-5 space-y-4 ring-4 ring-[#FEF5E7]">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#F2CE9B]">
+                  <div class="flex items-center gap-2">
+                    <span class="mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#E8872A] text-white">★ Wird jetzt freigegeben</span>
+                    <span class="text-sm font-bold text-[#1A2229]">${esc(step.step_name || `Schritt ${step.step_index}`)}</span>
+                  </div>
+                  ${stepPayload.channel ? `<span class="mono text-[10px] px-2 py-0.5 rounded bg-[#FAFBFD] border border-[#DCE4EC] text-[#475569]">${esc(stepPayload.channel)}</span>` : ''}
+                </div>
+                ${stepAssets.length ? `<div class="grid ${stepAssets.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'} gap-3">${stepAssets.map((a, i) => renderAssetCard(a, i)).join('')}</div>` : ''}
+                ${editSection}
+                ${hitlInputHtml}
+              </div>`;
+            }
+            return `<div class="rounded-xl border ${isDone ? 'border-[#DCECE3] bg-[#FAFDFB]' : 'border-[#E2E8F0] bg-[#FAFBFD]'} p-4 space-y-2.5 opacity-80 hover:opacity-100 transition">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-4 h-4 rounded-full ${isDone ? 'bg-[#2B6B4F] text-white' : 'bg-[#E8872A] text-white'} flex items-center justify-center text-[10px]">${isDone ? '✓' : '●'}</span>
+                  <span class="text-xs font-semibold text-[#1A2229]">${esc(step.step_name || `Schritt ${step.step_index}`)}</span>
+                  <span class="mono text-[9px] px-1.5 py-0.5 rounded ${isDone ? 'bg-[#EBF5F0] text-[#2B6B4F]' : 'bg-[#FEF5E7] text-[#B45309]'}">${isDone ? 'FERTIG' : 'WARTET'}</span>
+                  ${step.selected_choice ? `<span class="text-[11px] text-[#4E7562] font-medium">· ${esc(step.selected_choice)}</span>` : ''}
+                </div>
+                <button type="button" onclick="inspectPipelineStep('${step.id}')" class="mono text-[10px] text-[#5C6B78] hover:text-[#1A2229] underline">${isDone ? 'Ansehen / Re-Trigger' : 'Öffnen'}</button>
+              </div>
+              ${stepPayload.deliverable && !stepAssets.some(a => a.type === 'html') ? `<p class="text-xs text-[#475569] whitespace-pre-wrap line-clamp-3">${esc(stepPayload.deliverable)}</p>` : ''}
+              ${stepAssets.length ? `<div class="grid ${stepAssets.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'} gap-2.5">${stepAssets.map((a, i) => renderAssetCard(a, i + 100)).join('')}</div>` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      ` : '';
+
+      // Current step assets — clearly labeled as "ready to review NOW" vs "already finalized"
+      const assets = item.assets || [];
+      const assetsLabel = isPending
+        ? (hasPipeline ? `Neu generiert für diesen Schritt (${assets.length})` : `Angehängte Ressourcen (${assets.length})`)
+        : `Erstellte Ressourcen in diesem Schritt (${assets.length})`;
+      const assetsHtml = assets.length ? `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider ${isPending ? 'text-[#9A4E08]' : 'text-[#2B6B4F]'} mono">${assetsLabel}</span>
+            <span class="mono text-[10px] px-2 py-0.5 rounded-full ${isPending ? 'bg-[#FEF5E7] text-[#B45309] border border-[#F2CE9B]' : 'bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]'}">${isPending ? 'WARTET AUF FREIGABE' : 'FERTIG & FREIGEGEBEN'}</span>
+          </div>
+          <div class="grid ${assets.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'} gap-3">
+            ${assets.map(renderAssetCard).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      // Previous completed pipeline steps — QUIET, COLLAPSED BY DEFAULT, with 1-line summary chips!
+      const prevSteps = runSteps.filter(s => Number(s.step_index || 0) < Number(item.step_index || 1));
+      const totalPrevAssets = prevSteps.reduce((acc, s) => acc + ((s.assets || []).length), 0);
+      const prevContextHtml = prevSteps.length ? `
+        <div class="pt-3 border-t border-[#E6ECF2] space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-4 h-4 rounded-full bg-[#EBF5F0] text-[#2B6B4F] flex items-center justify-center">${hgIcon('check', 'w-2.5 h-2.5')}</span>
+              <span class="text-xs font-semibold text-[#475569]">Bereits fertiggestellt (${prevSteps.length} ${prevSteps.length === 1 ? 'Schritt' : 'Schritte'} · ${totalPrevAssets} ${totalPrevAssets === 1 ? 'Ressource' : 'Ressourcen'})</span>
+            </div>
+            <span class="mono text-[10px] text-[#8494A3]">Nur zur Referenz</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${prevSteps.map(ps => {
+              const cnt = (ps.assets || []).length;
+              return `<button type="button" onclick="inspectPipelineStep('${ps.id}')" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#F5FAF7] hover:bg-[#EBF5F0] border border-[#DCECE3] text-[11px] text-[#2F5B46] transition">
+                <span class="text-[#2B6B4F]">✓</span>
+                <span class="font-medium">${esc(ps.step_name || `Schritt ${ps.step_index}`)}</span>
+                ${ps.selected_choice ? `<span class="text-[#6B8F7B] truncate max-w-[160px]">· ${esc(ps.selected_choice)}</span>` : ''}
+                ${cnt ? `<span class="mono text-[9px] px-1.5 py-0.2 rounded bg-white border border-[#DCECE3] text-[#4E7562]">${cnt}</span>` : ''}
+              </button>`;
+            }).join('')}
+          </div>
+          <details class="rounded-xl border border-[#E6ECF2] bg-[#FAFBFD] overflow-hidden">
+            <summary class="px-3.5 py-2 cursor-pointer flex items-center justify-between text-[11px] font-medium text-[#5C6B78] select-none hover:bg-[#F2F5F8] transition">
+              <span>Alle fertigen Bilder, HTML-Entwürfe &amp; Notizen aufklappen</span>
+              <span class="mono text-[10px] text-[#8494A3]">▾ Vorschau</span>
+            </summary>
+            <div class="px-4 pb-4 pt-1 space-y-4 border-t border-[#E6ECF2]">
+              ${prevSteps.map(ps => `
+                <div class="pt-3 border-t border-[#EEF2F6] first:border-t-0 first:pt-2 space-y-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-4 h-4 rounded-full bg-[#2B6B4F] text-white flex items-center justify-center">${hgIcon('check', 'w-2.5 h-2.5')}</span>
+                      <span class="text-xs font-semibold text-[#1A2229]">${esc(ps.step_name || `Schritt ${ps.step_index}`)}</span>
+                      ${ps.selected_choice ? `<span class="mono text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]">${esc(ps.selected_choice)}</span>` : ''}
+                    </div>
+                    <button type="button" onclick="inspectPipelineStep('${ps.id}')" class="mono text-[10px] text-[#5C6B78] hover:text-[#1A2229] underline">Vollansicht</button>
+                  </div>
+                  ${ps.human_text_response ? `<p class="text-xs text-[#475569] bg-white border border-[#E6ECF2] rounded-lg px-3 py-2">„${esc(ps.human_text_response)}“</p>` : ''}
+                  ${(ps.assets && ps.assets.length) ? `<div class="grid ${ps.assets.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'} gap-2.5">${ps.assets.map(renderAssetCard).join('')}</div>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </details>
+        </div>
+      ` : '';
+
+      // Flexible HITL input controls (Multiple Choice + Free Text)
+      const choices = item.choices || [];
+      const showChoices = isPending && choices.length > 0 && (item.input_mode === 'multiple_choice' || item.input_mode === 'hybrid');
+      const showTextInput = isPending && (item.input_mode === 'text_input' || item.input_mode === 'hybrid');
+      const hitlInputHtml = (showChoices || showTextInput) ? `
+        <div class="space-y-4 pt-1">
+          ${showChoices ? `
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+                <span class="text-xs font-semibold uppercase tracking-wider text-[#6B7B8A] mono">Option wählen${item.input_mode === 'multiple_choice' ? ' (Pflicht)' : ' (optional)'}</span>
+                <span class="mono text-[10px] text-[#6D28D9]">Multiple Choice</span>
+              </div>
+              <div class="space-y-2">
+                ${choices.map(c => {
+                  const val = typeof c === 'string' ? c : (c.label || c.id);
+                  const desc = typeof c === 'string' ? '' : (c.description || '');
+                  const isSel = selectedChoiceValue === val;
+                  return `<button type="button" data-choice-val="${esc(val)}" onclick="selectChoice('${esc(val).replace(/'/g, "\\'")}')" class="w-full text-left rounded-xl border px-4 py-3 transition flex items-start gap-3 ${isSel ? 'border-[#E8872A] bg-[#FFF9F2]' : 'border-[#DCE4EC] bg-white hover:border-[#B8C6D4]'}">
+                    <span class="hg-choice-dot mt-0.5 w-4 h-4 rounded-full border-2 shrink-0 transition ${isSel ? 'bg-[#E8872A] border-[#E8872A]' : 'border-[#CBD5E1]'}"></span>
+                    <div class="min-w-0">
+                      <div class="text-[13px] font-semibold text-[#1A2229]">${esc(val)}</div>
+                      ${desc ? `<div class="text-xs text-[#5C6B78] mt-0.5 leading-relaxed">${esc(desc)}</div>` : ''}
+                    </div>
+                  </button>`;
+                }).join('')}
+              </div>
+            </div>
+          ` : ''}
+          ${showTextInput ? `
+            <div>
+              <label for="hitl-text-response" class="text-xs font-semibold uppercase tracking-wider text-[#6B7B8A] mono block mb-1.5">Manuelle Anweisung / Antwort an den nächsten Schritt${item.input_mode === 'text_input' ? ' (Pflicht)' : ' (optional)'}</label>
+              <textarea id="hitl-text-response" rows="3" placeholder="z. B. ‚Bitte im nächsten Schritt den CTA kürzen und das Visual B als Titelbild verwenden…‘" class="w-full bg-[#FAFBFD] hover:bg-white focus:bg-white border border-[#DCE4EC] rounded-xl p-3 text-sm text-[#1A2229] leading-relaxed focus:outline-none focus:border-[#E8872A] transition"></textarea>
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      // Transparent Callback Error & Debug Card (never silently drops into Nirvana!)
+      const callbackErrorHtml = (item.callback_status === 'failed' || item.callback_status === 'retrying') ? `
+        <div class="rounded-xl border border-[#EEBCB5] bg-[#FCEEEB]/80 p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs font-bold text-[#8F281D]">
+              ${hgIcon('alert', 'w-4 h-4')}
+              <span>Verbindungsproblem beim Rückruf (${item.callback_status === 'failed' ? 'Fehlgeschlagen' : 'Wird wiederholt'})</span>
+            </div>
+            <button type="button" onclick="retryCallback('${item.id}')" class="hg-btn px-3 py-1 rounded-lg bg-[#B43C2F] hover:bg-[#993025] text-white text-[11px] font-semibold">↻ Callback erneut senden</button>
+          </div>
+          <div class="text-xs text-[#6E1F17] space-y-1">
+            <div><span class="font-semibold">Ziel-URL:</span> <code class="mono text-[11px] break-all">${esc(item.resume_url || '—')}</code></div>
+            <div><span class="font-semibold">Versuche:</span> <span class="mono">${item.callback_attempts || 0}</span> · <span class="font-semibold">Letzter Fehler:</span> <code class="mono text-[11px]">${esc(item.callback_last_error || 'Keine Antwort')}</code></div>
+          </div>
+          <details class="text-[11px]">
+            <summary class="cursor-pointer mono text-[#8F281D] hover:underline select-none">Debug-Payload anzeigen (JSON)</summary>
+            <pre class="mt-2 mono text-[10.5px] bg-[#1A2229] text-[#EDF1F5] p-3 rounded-lg overflow-x-auto">${esc(JSON.stringify({ approval_id: item.id, decision: item.decision || item.status, payload_hash: item.payload_hash, selected_choice: item.selected_choice, human_text_response: item.human_text_response, resume_url: item.resume_url }, null, 2))}</pre>
+          </details>
+        </div>
+      ` : '';
+
+      // Recorded decision proof, diff & human selection/text on already-decided items
+      const diffEntries = item.diff ? Object.entries(item.diff) : [];
+      const recordedHitlHtml = !isPending ? `
+        <div class="rounded-xl bg-[#FAFBFD] border border-[#E2E8F0] p-4 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="mono text-[10px] font-semibold uppercase tracking-wider text-[#475569]">Entscheidungs-Nachweis</span>
+            <span class="mono text-[10px] text-[#6B7B8A] tabular">${item.decided_at ? new Date(item.decided_at * 1000).toLocaleString('de-DE') : ''}</span>
+          </div>
+          <div class="text-xs text-[#1A2229] flex flex-wrap gap-x-4 gap-y-1">
+            <div><span class="text-[#5C6B78]">Entschieden von:</span> <strong>${esc(item.approver || 'Policy-Engine')}</strong></div>
+            ${item.approval_token ? `<div class="mono text-[11px] text-[#2B6B4F]">Ed25519-Token ausgestellt</div>` : ''}
+          </div>
+          ${item.selected_choice ? `<div class="text-xs text-[#1A2229]"><span class="text-[#5C6B78]">Ausgewählte Option:</span> <strong>${esc(item.selected_choice)}</strong></div>` : ''}
+          ${item.human_text_response ? `<div class="text-xs text-[#1A2229] leading-relaxed"><span class="text-[#5C6B78]">Anweisung / Antwort:</span> „${esc(item.human_text_response)}“</div>` : ''}
+          ${item.guidance ? `<div class="text-xs text-[#8F281D] leading-relaxed"><span class="text-[#5C6B78]">Begründung / Feedback:</span> „${esc(item.guidance)}“</div>` : ''}
+          ${diffEntries.length ? `
+            <div class="pt-2 border-t border-[#E6ECF2] space-y-1.5">
+              <div class="mono text-[10px] font-semibold uppercase tracking-wider text-[#B45309]">Vor Freigabe bearbeitete Felder (Diff)</div>
+              ${diffEntries.map(([k, d]) => `
+                <div class="text-[11px] bg-white border border-[#EEF2F6] rounded-lg p-2.5 space-y-1">
+                  <div class="font-semibold text-[#1A2229]">${esc(hgLabel(k))}</div>
+                  <div class="text-[#8F281D] line-through opacity-80 whitespace-pre-wrap">${esc(String(d.before ?? ''))}</div>
+                  <div class="text-[#1F4E3A] whitespace-pre-wrap">${esc(String(d.after ?? ''))}</div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+      ` : '';
+      const quorumHtml = reqApprovals > 1 ? `
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#6B7B8A] mono">Freigabe-Quorum (${signedList.length} von ${reqApprovals})</span>
+            <span class="mono text-[10px] font-semibold px-2 py-0.5 rounded-full ${signedList.length >= reqApprovals ? 'bg-[#EBF5F0] text-[#2B6B4F]' : 'bg-[#FEF5E7] text-[#B45309]'}">${signedList.length >= reqApprovals ? 'VOLLSTÄNDIG' : `NOCH ${reqApprovals - signedList.length} OFFEN`}</span>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-2">
+            ${Array.from({ length: reqApprovals }).map((_, idx) => {
+              const s = signedList[idx];
+              if (s) {
+                return `<div class="flex items-center gap-2.5 rounded-xl bg-[#EBF5F0]/70 border border-[#B8DEC9] px-3 py-2 text-xs">
+                  <span class="w-5 h-5 rounded-full bg-[#2B6B4F] text-white flex items-center justify-center shrink-0">${hgIcon('check', 'w-3 h-3')}</span>
+                  <div class="min-w-0">
+                    <div class="font-semibold text-[#1F4E3A] truncate">${esc(s.approver_name || s.approver)}</div>
+                    <div class="mono text-[10px] text-[#2B6B4F]">Freigegeben · ${new Date(s.decided_at * 1000).toLocaleTimeString('de-DE')}</div>
+                  </div>
+                </div>`;
+              }
+              return `<div class="flex items-center gap-2.5 rounded-xl bg-[#FAFBFD] border border-dashed border-[#CBD5E1] px-3 py-2 text-xs text-[#6B7B8A]">
+                <span class="w-5 h-5 rounded-full border border-[#CBD5E1] flex items-center justify-center mono text-[10px] shrink-0">${idx + 1}</span>
+                <span>Weitere Person erforderlich</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      // Single unified risk/why strip (subtle left accent bar, no heavy boxed border)
+      const stripStyle = info.mismatch
+        ? 'border-l-[#B43C2F] bg-[#FCEEEB]/80 text-[#8F281D]'
+        : ({
+            red: 'border-l-[#B43C2F] bg-[#FCEEEB]/60 text-[#8F281D]',
+            amber: 'border-l-[#E8872A] bg-[#FEF5E7]/70 text-[#8C4A0B]',
+            green: 'border-l-[#2B6B4F] bg-[#EBF5F0]/70 text-[#1F4E3A]',
+            slate: 'border-l-[#64748B] bg-[#F2F5F8] text-[#3B4854]'
+          }[info.verdictTone]);
+      const stripIcon = (info.mismatch || info.verdictTone === 'red') ? 'alert' : info.verdictTone === 'green' ? 'shield' : 'eye';
+
+      const receiptRows = readOnlyFields
+        .filter(k => !(k === 'amount_eur' && heroAmt !== undefined))
+        .map((k, idx) => `
+          <div class="hg-fact-in flex items-baseline justify-between gap-6 py-3 border-b border-[#EEF2F6] last:border-b-0" style="--stagger:${idx}">
+            <span class="text-[13px] text-[#6B7B8A] shrink-0">${esc(hgLabel(k))}</span>
+            <span class="text-[13px] font-medium text-[#1A2229] text-right break-words whitespace-pre-wrap tabular">${esc(hgFormatVal(k, displayPayload[k]))}</span>
+          </div>
+        `).join('');
+
+      const editSection = editFields.length ? `
+        <div class="space-y-4 pt-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[#6B7B8A] mono">Entwurf (vor Versand anpassbar)</span>
+            <span class="mono inline-flex items-center gap-1 text-[10px] text-[#B45309]">${hgIcon('unlock', 'w-3 h-3')} Allowlist aktiv</span>
+          </div>
+          <div class="space-y-3">
+            ${editFields.map((k, idx) => {
+              const val = displayPayload[k];
+              const isLong = String(val ?? '').length > 60 || String(val ?? '').includes('\n');
+              return `<div class="hg-fact-in" style="--stagger:${idx}">
+                <label for="edit-${item.id}-${esc(k)}" class="text-xs font-medium text-[#5C6B78] block mb-1">${esc(hgLabel(k))}</label>
+                ${isLong
+                  ? `<textarea id="edit-${item.id}-${esc(k)}" rows="6" class="w-full bg-[#FAFBFD] hover:bg-white focus:bg-white border border-[#DCE4EC] rounded-xl p-3.5 text-sm text-[#1A2229] leading-relaxed focus:outline-none focus:border-[#E8872A] transition">${esc(val)}</textarea>`
+                  : `<input id="edit-${item.id}-${esc(k)}" value="${esc(val)}" class="w-full bg-[#FAFBFD] hover:bg-white focus:bg-white border border-[#DCE4EC] rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#1A2229] focus:outline-none focus:border-[#E8872A] transition" />`
+                }
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      ` : '';
+
+      panel.classList.remove('hg-panel-enter', 'hg-lock-overlay');
+      void panel.offsetWidth;
+      panel.classList.add('hg-panel-enter');
+
+      panel.innerHTML = `
+        <!-- Slim Top Utility Bar -->
+        <div class="px-6 lg:px-10 py-3 border-b border-[#EEF2F6] flex items-center justify-between gap-3 shrink-0 bg-white">
+          <div class="flex items-center gap-2 text-xs text-[#5C6B78] min-w-0">
+            ${proj ? `<span class="w-2 h-2 rounded-full shrink-0" style="background:${esc(proj.color || '#1A2229')}"></span><span class="font-medium text-[#1A2229] truncate">${esc(proj.name)}</span><span class="text-[#CBD5E1]">/</span>` : ''}
+            <span class="mono text-[11px] truncate">${esc(info.category)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${isPending ? `
+              <button onclick="decide('${item.id}', 'approved', true)" title="Freigeben + 30 Min. Auto-Pass" class="hg-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-[#5C6B78] hover:text-[#B45309] hover:bg-[#FEF5E7]">
+                ${hgIcon('bolt', 'w-3.5 h-3.5')} 30m Pass
+              </button>
+              <a href="${esc(item.magic_url)}" target="_blank" title="Mobile Magic-Link öffnen" class="hg-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium text-[#5C6B78] hover:text-[#1A2229] hover:bg-[#F2F5F8]">
+                ${hgIcon('phone', 'w-3.5 h-3.5')} Mobile ${hgIcon('external', 'w-3 h-3')}
+              </a>
+            ` : statusPill(item.status)}
+          </div>
+        </div>
+
+        <!-- Airy Scrollable Editorial Reading Canvas -->
+        <div class="flex-1 overflow-y-auto px-6 lg:px-10 py-8">
+          <div class="max-w-2xl mx-auto space-y-7">
+
+            <!-- 0. GitLab-CI Style Pipeline Stepper (when multi-step pipeline) -->
+            ${pipelineBarHtml}
+
+            <!-- 0b. Transparent Callback Connection Error & Retry Debug Card -->
+            ${callbackErrorHtml}
+
+            <!-- 1. Hero Title + Prominent Amount (or Pipeline Action Header) -->
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="min-w-0 flex-1">
+                ${hasPipeline ? `
+                  <div class="inline-flex items-center gap-1.5 mb-2 mono text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${isPending ? 'bg-[#FEF5E7] text-[#B45309] border border-[#F2CE9B]' : 'bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]'}">
+                    <span class="w-1.5 h-1.5 rounded-full ${isPending ? 'bg-[#E8872A]' : 'bg-[#2B6B4F]'}"></span>
+                    ${isPending ? `Deine Aufgabe jetzt · Schritt ${item.step_index || 1} von ${baseItem.pipeline_steps.length}` : `Bereits erledigt · Schritt ${item.step_index || 1} von ${baseItem.pipeline_steps.length}`}
+                  </div>
+                ` : ''}
+                <h2 class="text-2xl font-bold tracking-tight text-[#1A2229] leading-snug">${esc(info.headline)}</h2>
+                <p class="text-xs text-[#8494A3] mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  ${hasPipeline && displayPayload.channel ? `<span class="text-[#1A2229] font-medium">${esc(displayPayload.channel)}</span><span>·</span>` : ''}
+                  <span>Über <span class="text-[#475569] font-medium">${esc(item.source)}</span></span>
+                  <span>·</span>
+                  <span class="font-medium text-[#475569]" title="${new Date(item.created_at * 1000).toLocaleString('de-DE')}">${fmtRelativeAge(item.created_at)}</span>
+                  ${isPending && item.expires_at ? `<span>·</span><span class="mono text-[10px] px-1.5 py-0.2 rounded ${item.on_expire === 'approve' ? 'bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]' : 'bg-[#F2F5F8] text-[#5C6B78] border border-[#DCE4EC]'}">${fmtTimeoutRemaining(item.expires_at, item.on_expire)}</span>` : ''}
+                </p>
+              </div>
+              ${heroAmt !== undefined ? `
+                <div class="text-right shrink-0">
+                  <div class="text-[10px] mono uppercase tracking-wider text-[#8494A3]">Betrag</div>
+                  <div class="text-2xl font-bold tracking-tight text-[#1A2229] tabular">${fmtEur(heroAmt)}</div>
+                </div>
+              ` : ''}
+            </div>
+
+            <!-- 2. Risk & Why Strip (shown for non-pipeline items or mismatch warnings) -->
+            ${(!hasPipeline || info.mismatch) ? `
+              <div class="border-l-[3px] rounded-r-xl px-4 py-3.5 ${stripStyle} flex items-start gap-3">
+                <span class="mt-0.5 shrink-0">${hgIcon(stripIcon, 'w-4 h-4')}</span>
+                <div class="text-[13px] leading-relaxed">
+                  <div class="font-semibold">${esc(info.mismatch ? 'Widerspruch zwischen KI-Notiz und echtem Auftrag' : info.verdictTitle)}</div>
+                  <p class="mt-0.5 text-xs opacity-90">${esc(info.mismatch ? info.mismatch : info.verdictBody)}</p>
+                </div>
+              </div>
+            ` : (isPending ? `<p class="text-[13px] text-[#475569] -mt-3 leading-relaxed">${esc(info.nextStep)}</p>` : '')}
+
+            <!-- 2b. Multi-Approval Quorum Progress (when required_approvals > 1) -->
+            ${quorumHtml}
+
+            <!-- 2c. Recorded Decision Proof (on already-decided items) -->
+            ${recordedHitlHtml}
+
+            <!-- ZONE A: CURRENT STEP WORKSPACE (or FULL PIPELINE HIGHLIGHT VIEW) -->
+            ${isFullPipelineView ? fullPipelineStoryHtml : `
+              ${assetsHtml}
+              ${editSection}
+              ${hitlInputHtml}
+            `}
+
+            <!-- Clean Borderless Receipt Details (skipped for pipeline steps where header + draft already cover it cleanly) -->
+            ${(!hasPipeline && receiptRows) ? `
+              <div>
+                <div class="flex items-center justify-between pb-2 border-b border-[#E2E8F0]">
+                  <span class="text-xs font-semibold uppercase tracking-wider text-[#6B7B8A] mono">Auftragsdetails</span>
+                  <span class="mono inline-flex items-center gap-1 text-[10px] text-[#2B6B4F]">${hgIcon('shield', 'w-3 h-3')} Verifiziert</span>
+                </div>
+                <div>${receiptRows}</div>
+              </div>
+            ` : ''}
+
+            <!-- ZONE B: ALREADY COMPLETED PIPELINE RESOURCES (Quiet, collapsed by default!) -->
+            ${!isFullPipelineView ? prevContextHtml : ''}
+
+            <!-- 5. Quiet Footnotes (AI Note + Technical Proof) -->
+            <div class="pt-4 border-t border-[#EEF2F6] space-y-2.5 text-xs text-[#6B7B8A]">
+              ${item.agent_summary ? `
+                <p><span class="font-medium text-[#475569]">KI-Notiz (ungeprüft):</span> „${esc(item.agent_summary)}“</p>
+              ` : ''}
+              <details class="pt-1">
+                <summary class="cursor-pointer mono text-[11px] text-[#8494A3] hover:text-[#1A2229] select-none">Kryptografie & technische Metadaten anzeigen</summary>
+                <div class="mt-2.5 grid sm:grid-cols-2 gap-1.5 mono text-[11px] bg-[#FAFBFD] p-3 rounded-xl border border-[#EEF2F6]">
+                  <div><span class="text-[#8494A3]">Action:</span> ${esc(item.action)}</div>
+                  <div><span class="text-[#8494A3]">Regel:</span> ${esc(item.rule_id || '—')}</div>
+                  <div><span class="text-[#8494A3]">SHA-256:</span> ${esc(item.payload_hash.slice(0, 22))}…</div>
+                  <div><span class="text-[#8494A3]">ID:</span> ${esc(item.id)}</div>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Sticky Bottom Decision Dock -->
+        <div id="decision-dock" class="shrink-0 border-t border-[#E2E8F0] bg-white/95 backdrop-blur px-6 lg:px-10 py-4"></div>
+      `;
+
+      renderDock();
+    }
+
+    let currentPage = 1;
+    let currentPageSize = 20;
+    let currentSearchQuery = '';
+    let searchDebounceTimer = null;
+    let paginationMeta = { page: 1, page_size: 20, total_filtered: 0, total_pages: 1, has_prev: false, has_next: false };
+
+    function onSearchInput() {
+      const val = (document.getElementById('inbox-search')?.value || '').trim();
+      document.getElementById('inbox-search-clear')?.classList.toggle('hidden', !val);
+      clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        currentSearchQuery = val;
+        currentPage = 1;
+        loadApprovals();
+      }, 200);
+    }
+
+    function clearSearch() {
+      const el = document.getElementById('inbox-search');
+      if (el) el.value = '';
+      document.getElementById('inbox-search-clear')?.classList.add('hidden');
+      currentSearchQuery = '';
+      currentPage = 1;
+      loadApprovals();
+    }
+
+    function goToPage(p) {
+      if (p < 1 || p > (paginationMeta.total_pages || 1)) return;
+      currentPage = p;
+      loadApprovals();
+    }
+
+    function changePageSize(val) {
+      currentPageSize = Number(val) || 20;
+      currentPage = 1;
+      loadApprovals();
+    }
+
+    function renderPagination() {
+      const p = paginationMeta || {};
+      const sumEl = document.getElementById('pag-summary');
+      const pageEl = document.getElementById('pag-page');
+      const prevEl = document.getElementById('pag-prev');
+      const nextEl = document.getElementById('pag-next');
+      if (!sumEl) return;
+      const total = p.total_filtered ?? currentItems.length;
+      sumEl.textContent = currentSearchQuery ? `${total} Suchtreffer` : `${total} Vorgänge`;
+      pageEl.textContent = `${p.page || 1}/${p.total_pages || 1}`;
+      prevEl.disabled = !p.has_prev;
+      nextEl.disabled = !p.has_next;
+    }
+
+    function renderQueue() {
+      const list = document.getElementById('queue-list');
+      if (!currentItems.length) {
+        list.innerHTML = currentSearchQuery
+          ? `<div class="p-8 text-center text-xs text-[#6B7B8A]">Keine Treffer für „${esc(currentSearchQuery)}“.</div>`
+          : '<div class="p-8 text-center text-xs text-[#6B7B8A]">Keine Vorgänge in dieser Ansicht.</div>';
+        return;
+      }
+      list.innerHTML = currentItems.map((item, idx) => {
+        const active = item.id === selectedId;
+        const isPending = item.status === 'pending';
+        const batchEligible = isPending && item.require_step_up !== 'otp' && item.risk_level === 'low';
+        const amt = item.payload?.amount_eur ?? item.payload?.deal_value_eur;
+        const info = hgDescribe(item);
+        const proj = allProjects.find(p => p.id === item.project_id);
+        return `<div onclick="selectItem('${item.id}')" data-row-id="${item.id}" data-active="${active ? 'true' : 'false'}" style="--stagger:${idx}" class="hg-queue-row hg-row-in cursor-pointer px-3.5 py-3 flex items-start gap-2.5">
+          <div class="flex flex-col items-center gap-1.5 pt-0.5 shrink-0">
+            ${hgItemIcon(item)}
+            ${batchEligible ? `<input type="checkbox" ${selectedBatch.has(item.id) ? 'checked' : ''} onclick="toggleBatch('${item.id}', this.checked, event)" class="w-3.5 h-3.5 accent-[#1A2229] rounded" />` : ''}
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[13px] font-semibold text-[#1A2229] truncate">${esc(info.shortTitle)}</span>
+              ${amt !== undefined ? `<span class="mono text-xs font-bold text-[#1A2229] tabular shrink-0">${fmtEur(amt)}</span>` : statusPill(item.status)}
+            </div>
+            <div class="flex items-center justify-between gap-2 mt-1 text-[11px] text-[#5C6B78]">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${item.callback_status === 'failed' ? '<span class="mono text-[9px] font-bold px-1.5 py-0.2 rounded bg-[#FCEEEB] text-[#B43C2F] border border-[#EEBCB5] shrink-0">CALLBACK-FEHLER</span>' : ''}
+                ${proj ? `<span class="mono text-[9px] px-1.5 py-0.2 rounded bg-[#F2F5F8] text-[#475569] border border-[#DCE4EC] shrink-0">${esc(proj.source_type)}</span>` : ''}
+                ${(item.pipeline_steps && item.pipeline_steps.length > 1) ? `<span class="mono text-[9px] font-semibold px-1.5 py-0.2 rounded bg-[#F3EEFF] text-[#6D28D9] border border-[#DDD6FE] tabular shrink-0">Schritt ${item.step_index || 1}/${item.pipeline_steps.length}</span>` : ''}
+                ${item.required_approvals > 1 && isPending ? `<span class="mono text-[9px] font-semibold px-1.5 py-0.2 rounded bg-[#FEF5E7] text-[#B45309] border border-[#F2CE9B] tabular shrink-0">${(item.approvals_list || []).length}/${item.required_approvals}</span>` : ''}
+                <span class="truncate">${esc(info.queueTag)}</span>
+                ${info.mismatch && isPending ? '<span class="mono text-[10px] font-bold text-[#B43C2F] shrink-0">· WIDERSPRUCH</span>' : ''}
+              </div>
+              <span class="mono text-[10px] tabular shrink-0 ${(isPending && (Date.now()/1000 - item.created_at) > 86400) ? 'text-[#B45309] font-semibold' : 'text-[#8494A3]'}" title="${new Date(item.created_at * 1000).toLocaleString('de-DE')}">${fmtRelativeAge(item.created_at)}</span>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    let currentSort = 'newest';
+    let currentCategory = 'all';
+    let currentRisk = 'all';
+
+    function onSortFilterChange() {
+      currentSort = document.getElementById('inbox-sort')?.value || 'newest';
+      currentCategory = document.getElementById('inbox-category')?.value || 'all';
+      currentRisk = document.getElementById('inbox-risk')?.value || 'all';
+      currentPage = 1;
+      loadApprovals();
+    }
+
+    async function retryCallback(approvalId) {
+      try {
+        const r = await fetch(`/v1/approvals/${approvalId}/retry-callback?actor=${encodeURIComponent(activeApproverEmail)}`, { method: 'POST' });
+        const data = await r.json();
+        if (!r.ok) { showToast(data.detail || 'Retry fehlgeschlagen', 'err'); return; }
+        if (data.callback_status === 'delivered') {
+          showToast('Callback erfolgreich zugestellt!', 'ok');
+        } else {
+          showToast(`Callback weiterhin fehlgeschlagen: ${data.callback_last_error || data.callback_status}`, 'err');
+        }
+        await loadApprovals();
+      } catch (err) {
+        showToast('Verbindung zu CalmGate unterbrochen — bitte erneut versuchen.', 'err');
+      }
+    }
+
+    async function loadApprovals() {
+      const qs = new URLSearchParams({
+        status: currentFilter,
+        project_id: currentProjectId,
+        sort: currentSort,
+        category: currentCategory,
+        risk: currentRisk,
+        page: String(currentPage),
+        page_size: String(currentPageSize)
+      });
+      if (currentSearchQuery) qs.set('q', currentSearchQuery);
+      try {
+        const [r, ar] = await Promise.all([
+          fetch(`/v1/approvals?${qs.toString()}`),
+          fetch('/v1/audit/verify')
+        ]);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const data = await r.json();
+        const verify = await ar.json();
+        currentItems = data.items || [];
+        paginationMeta = data.pagination || paginationMeta;
+        if (data.mode === 'demo') document.getElementById('demo-pill').classList.remove('hidden');
+
+        document.getElementById('cnt-pending').textContent = data.counts.pending;
+        document.getElementById('cnt-approved').textContent = data.counts.approved;
+        document.getElementById('cnt-denied').textContent = data.counts.denied;
+        document.getElementById('cnt-total').textContent = data.counts.total;
+        document.getElementById('cnt-shadow').textContent = data.counts.shadow;
+        const cbCount = Number(data.counts.callback_failed || 0);
+        const cbBtn = document.getElementById('btn-filter-cb-failed');
+        if (cbBtn) {
+          document.getElementById('cnt-cb-failed').textContent = cbCount;
+          cbBtn.classList.toggle('hidden', cbCount === 0 && currentFilter !== 'callback_failed');
+        }
+        if (currentProjectId === 'all') document.getElementById('badge-pending').textContent = data.counts.pending;
+
+        document.getElementById('rail-chain-status').textContent = verify.valid ? `Ed25519 · ${verify.total}` : 'CHAIN ALARM';
+        document.getElementById('rail-chain-dot').className = 'w-2 h-2 rounded-full ' + (verify.valid ? 'bg-[#2B6B4F]' : 'bg-[#B43C2F]');
+
+        if (!currentItems.find(i => i.id === selectedId)) selectedId = currentItems[0]?.id || null;
+        renderQueue();
+        renderPagination();
+        renderDetail();
+      } catch (err) {
+        showToast(`Verbindungsfehler zum CalmGate-Backend (${err.message}). Bitte Server prüfen oder neu laden.`, 'err');
+      }
+    }
+
+    function showDecisionStamp(panel, status, hashShort) {
+      const cfg = status === 'approved'
+        ? {
+            ring: 'border-[#2B6B4F]/40',
+            circle: 'bg-[#2B6B4F] text-white hg-medallion-approve',
+            title: 'Freigegeben',
+            titleColor: 'text-[#1F4E3A]',
+            pill: 'bg-[#EBF5F0] text-[#2B6B4F] border-[#B8DEC9]',
+            sub: `ED25519 SIGNED · ${hashShort}`,
+            svg: '<svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path class="hg-check-path" d="M5 13l4.5 4.5L19 7.5"/></svg>'
+          }
+        : status === 'revise'
+          ? {
+              ring: 'border-[#E8872A]/40',
+              circle: 'bg-[#E8872A] text-white hg-medallion-revise',
+              title: 'Zur Korrektur an KI gesendet',
+              titleColor: 'text-[#8C4A0B]',
+              pill: 'bg-[#FEF5E7] text-[#B45309] border-[#F2CE9B]',
+              sub: 'ERSTELLE REVISION V2…',
+              svg: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18.5 12a6.5 6.5 0 1 1-1.9-4.6L19 9.5"/><path d="M19 5.5v4h-4"/></svg>'
+            }
+          : {
+              ring: 'border-[#B43C2F]/35',
+              circle: 'bg-[#B43C2F] text-white hg-medallion-deny',
+              title: 'Blockiert & abgelehnt',
+              titleColor: 'text-[#8F281D]',
+              pill: 'bg-[#FCEEEB] text-[#B43C2F] border-[#EEBCB5]',
+              sub: `GATE CLOSED · NICHT AUSGEFÜHRT`,
+              svg: '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path class="hg-cross-1" d="M6.5 6.5l11 11"/><path class="hg-cross-2" d="M17.5 6.5l-11 11"/></svg>'
+            };
+
+      const overlay = document.createElement('div');
+      overlay.className = 'hg-decision-overlay absolute inset-0 z-30 bg-white/88 backdrop-blur-[3px] flex flex-col items-center justify-center p-6 text-center';
+      overlay.innerHTML = `
+        <div class="relative flex items-center justify-center mb-4">
+          <span class="hg-ripple absolute w-16 h-16 rounded-full border-2 ${cfg.ring}"></span>
+          <div class="relative w-16 h-16 rounded-full flex items-center justify-center shadow-sm ${cfg.circle}">${cfg.svg}</div>
+        </div>
+        <div class="hg-rise text-lg font-bold tracking-tight ${cfg.titleColor}" style="--stagger:1">${cfg.title}</div>
+        <div class="hg-rise mono text-[10px] font-semibold px-2.5 py-1 rounded-full border mt-2 ${cfg.pill}" style="--stagger:2">${cfg.sub}</div>
+      `;
+      panel.appendChild(overlay);
+    }
+
+    async function decide(id, decision, withJit) {
+      const edited_fields = {};
+      document.querySelectorAll(`[id^="edit-${id}-"]`).forEach(el => {
+        edited_fields[el.id.replace(`edit-${id}-`, '')] = el.value;
+      });
+      const otpEl = document.getElementById('dock-otp-input');
+      const guidanceEl = document.getElementById('dock-guidance-input') || document.getElementById('dock-deny-input');
+      const hitlTextEl = document.getElementById('hitl-text-response');
+
+      const r = await fetch(`/v1/approvals/${id}/decide`, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          decision, approver: activeApproverEmail,
+          edited_fields: Object.keys(edited_fields).length ? edited_fields : null,
+          otp_code: otpEl ? otpEl.value : null,
+          guidance: guidanceEl && guidanceEl.value ? guidanceEl.value : null,
+          selected_choice: selectedChoiceValue || null,
+          human_text_response: hitlTextEl && hitlTextEl.value.trim() ? hitlTextEl.value.trim() : null,
+          grant_jit_minutes: withJit ? 30 : null
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) { showToast(data.detail || 'Nicht erlaubt', 'err'); return; }
+
+      dockMode = 'default';
+      selectedChoiceValue = null;
+      activeRunCache = {};
+      inspectingStepItem = null;
+
+      // Partial multi-approval (quorum not yet complete)
+      if (data.status === 'partial_approved') {
+        showToast(`Freigabe ${data.approvals_count} von ${data.required_approvals} gespeichert & signiert — wartet auf weitere Person.`, 'warn');
+        await loadApprovals();
+        return;
+      }
+
+      // 1. Directional queue row exit animation
+      const rowEl = document.querySelector(`[data-row-id="${id}"]`);
+      if (rowEl && currentFilter === 'pending') {
+        rowEl.classList.add(
+          data.status === 'approved' ? 'hg-row-exit-approve'
+            : data.status === 'revise' ? 'hg-row-exit-revise'
+            : 'hg-row-exit-deny'
+        );
+      }
+
+      // 2. Centerpiece medallion confirmation on reading canvas
+      const panel = document.getElementById('detail-panel');
+      showDecisionStamp(panel, data.status, (data.payload_hash || '').slice(0, 10));
+
+      if (data.remember_suggestion) showRemember(data.remember_suggestion);
+      await loadProjects();
+      setTimeout(() => loadApprovals(), 880);
+    }
+
+    // --- Visual Audit Ledger Timeline ---
+    async function loadAudit() {
+      const r = await fetch('/v1/audit');
+      const data = await r.json();
+      const v = data.verification;
+      document.getElementById('audit-seal').innerHTML = `
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center ${v.valid ? 'bg-[#EBF5F0] text-[#2B6B4F]' : 'bg-[#FCEEEB] text-[#B43C2F]'}">
+            ${hgIcon(v.valid ? 'ledger' : 'alert', 'w-5 h-5')}
+          </div>
+          <div>
+            <div class="text-sm font-bold ${v.valid ? 'text-[#1F4E3A]' : 'text-[#8F281D]'}">${v.valid ? `Hash-Chain & Ed25519-Signaturen intakt (${v.total} Einträge)` : `Manipulation erkannt: ${esc(v.error)}`}</div>
+            <div class="mono text-[11px] text-[#6B7B8A] mt-0.5">Public Key: ${esc((v.public_key || '').slice(0, 32))}…</div>
+          </div>
+        </div>
+        <span class="mono text-[10px] font-bold px-2.5 py-1 rounded-full ${v.valid ? 'bg-[#EBF5F0] text-[#2B6B4F] border border-[#B8DEC9]' : 'bg-[#FCEEEB] text-[#B43C2F] border border-[#EEBCB5]'}">${v.valid ? 'CRYPTOGRAPHICALLY VERIFIED' : 'INTEGRITY FAILED'}</span>
+      `;
+
+      const dotStyle = (ev) => {
+        if (ev.event_type.includes('approved') || ev.decision === 'auto_allowed') return 'bg-[#2B6B4F] ring-[#EBF5F0]';
+        if (ev.event_type.includes('denied') || ev.decision === 'auto_denied') return 'bg-[#B43C2F] ring-[#FCEEEB]';
+        if (ev.event_type.includes('requested') || ev.decision === 'revise') return 'bg-[#E8872A] ring-[#FEF5E7]';
+        return 'bg-[#475569] ring-[#E4EAF0]';
+      };
+
+      document.getElementById('audit-timeline').innerHTML = data.events.map((e, idx) => `
+        <div class="relative hg-row-in bg-white rounded-xl hairline p-4" style="--stagger:${Math.min(idx, 12)}">
+          <span class="absolute -left-[21px] top-5 w-3 h-3 rounded-full ring-4 ${dotStyle(e)}"></span>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="mono text-[10px] font-semibold text-[#8494A3]">#${e.seq}</span>
+              <span class="text-[13px] font-semibold text-[#1A2229]">${esc(e.event_type.replace(/_/g, ' '))}</span>
+              <span class="mono text-[11px] text-[#475569] bg-[#F2F5F8] px-1.5 py-0.5 rounded">${esc(e.action)}</span>
+              ${e.decision ? statusPill(e.decision) : ''}
+            </div>
+            <span class="mono text-[11px] text-[#6B7B8A] tabular">${new Date(e.created_at * 1000).toLocaleString('de-DE')}</span>
+          </div>
+          <div class="text-xs text-[#5C6B78] mt-1.5">Akteur: <strong class="text-[#1A2229]">${esc(e.actor)}</strong></div>
+          <details class="mt-2.5 pt-2 border-t border-[#EEF2F6] text-[11px] text-[#6B7B8A]">
+            <summary class="cursor-pointer mono hover:text-[#1A2229]">Kryptografie-Nachweis (Hash-Chain & Ed25519)</summary>
+            <div class="mt-2 space-y-1 mono text-[10.5px] bg-[#FAFBFD] p-2.5 rounded-lg border border-[#E6ECF2] break-all">
+              <div><span class="text-[#8494A3]">prev_hash:</span> ${esc(e.prev_hash)}</div>
+              <div><span class="text-[#8494A3]">entry_hash:</span> ${esc(e.entry_hash)}</div>
+              <div><span class="text-[#8494A3]">ed25519_sig:</span> ${esc(e.signature)}</div>
+            </div>
+          </details>
+        </div>
+      `).join('');
+    }
+
+    // --- Policies ---
+    async function loadMcpSettings() {
+      const box = document.getElementById('mcp-settings-box');
+      if (!box) return;
+      const r = await fetch('/v1/mcp/settings');
+      const data = await r.json();
+      const s = data.settings || {};
+      const items = [
+        { key: 'enabled', label: 'MCP Master-Switch', desc: 'Aktiviert oder deaktiviert den gesamten MCP-Zugang.', warn: false },
+        { key: 'allow_read', label: 'Lesen & Suchen', desc: 'list_approvals, check_ticket, get_pipeline_run, verify_token.', warn: false },
+        { key: 'allow_request', label: 'Freigaben einreichen', desc: 'Agents dürfen neue Vorgänge in CalmGate einstellen.', warn: false },
+        { key: 'allow_edit_draft', label: 'Entwürfe & HTML anpassen', desc: 'calmgate_update_draft für Korrekturen an Entwürfen/Rich-Text.', warn: false },
+        { key: 'allow_retrigger', label: 'Pipeline-Gates re-triggern', desc: 'Vorherige Pipeline-Schritte erneut auslösen.', warn: false },
+        { key: 'allow_decide', label: 'Freigeben / Ablehnen per KI', desc: 'Standard AUS: verhindert unkontrollierte Auto-Approvals durch KI.', warn: true },
+        { key: 'allow_admin_config', label: 'Admin-Konfiguration per MCP', desc: 'Standard AUS: erlaubt policy.yaml- & Limit-Änderungen mit admin:config Key.', warn: true }
+      ];
+      box.innerHTML = items.map(it => {
+        const on = Boolean(s[it.key]);
+        const borderCls = it.warn && on ? 'border-[#EEBCB5] bg-[#FCEEEB]/60' : 'border-[#DCE4EC] bg-[#FAFBFD]';
+        return `<div class="rounded-xl border ${borderCls} p-3 flex items-start justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-[#1A2229]">${esc(it.label)}</div>
+            <div class="text-[11px] text-[#5C6B78] mt-0.5 leading-snug">${esc(it.desc)}</div>
+          </div>
+          <button type="button" onclick="toggleMcpSetting('${it.key}', ${!on})" class="shrink-0 mono text-[10px] font-bold px-2.5 py-1 rounded-lg border transition ${on ? (it.warn ? 'bg-[#B43C2F] text-white border-[#B43C2F]' : 'bg-[#2B6B4F] text-white border-[#2B6B4F]') : 'bg-white text-[#6B7B8A] border-[#CBD5E1] hover:bg-[#F2F5F8]'}">
+            ${on ? 'AN' : 'AUS'}
+          </button>
+        </div>`;
+      }).join('');
+    }
+
+    async function toggleMcpSetting(key, nextVal) {
+      const r = await fetch('/v1/mcp/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [key]: nextVal, actor: activeApproverEmail })
+      });
+      if (r.ok) {
+        showToast(`MCP-Berechtigung „${key}“ auf ${nextVal ? 'AN' : 'AUS'} gesetzt (Ed25519 signiert).`, key === 'allow_decide' && nextVal ? 'warn' : 'ok');
+        loadMcpSettings();
+      }
+    }
+
+    async function loadPolicyYaml() {
+      const ed = document.getElementById('policy-yaml-editor');
+      if (!ed) return;
+      const r = await fetch('/v1/config/policy-yaml');
+      if (!r.ok) return;
+      const data = await r.json();
+      ed.value = data.yaml_content || '';
+    }
+
+    async function validatePolicyYaml() {
+      const yaml_content = document.getElementById('policy-yaml-editor').value;
+      const box = document.getElementById('policy-yaml-status');
+      const r = await fetch('/v1/config/policy-yaml/validate', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ yaml_content, actor: activeApproverEmail })
+      });
+      const data = await r.json();
+      box.classList.remove('hidden');
+      if (data.valid) {
+        box.className = 'text-xs px-3 py-2 rounded-lg border bg-[#EBF5F0] border-[#B8DEC9] text-[#1F4E3A]';
+        box.textContent = `YAML gültig · default: ${data.default} · ${data.rules_count} Regeln · ${data.thresholds_count} Schwellenwerte.`;
+      } else {
+        box.className = 'text-xs px-3 py-2 rounded-lg border bg-[#FCEEEB] border-[#EEBCB5] text-[#8F281D]';
+        box.textContent = `Validierungsfehler: ${data.error || data.detail}`;
+      }
+    }
+
+    async function savePolicyYaml() {
+      const yaml_content = document.getElementById('policy-yaml-editor').value;
+      const box = document.getElementById('policy-yaml-status');
+      const r = await fetch('/v1/config/policy-yaml', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ yaml_content, actor: activeApproverEmail })
+      });
+      const data = await r.json();
+      box.classList.remove('hidden');
+      if (!r.ok) {
+        box.className = 'text-xs px-3 py-2 rounded-lg border bg-[#FCEEEB] border-[#EEBCB5] text-[#8F281D]';
+        box.textContent = data.detail || 'Speichern fehlgeschlagen';
+        showToast(data.detail || 'Nicht erlaubt', 'err');
+        return;
+      }
+      box.className = 'text-xs px-3 py-2 rounded-lg border bg-[#EBF5F0] border-[#B8DEC9] text-[#1F4E3A]';
+      box.textContent = `policy.yaml live neu geladen (${data.rules_count} Regeln · SHA-256 ${data.sha256.slice(0, 14)}…).`;
+      showToast('Runtime-Konfiguration (policy.yaml) live neu geladen & Ed25519 signiert.');
+      loadPolicy();
+    }
+
+    async function loadApiKeys() {
+      const list = document.getElementById('apikeys-list');
+      if (!list) return;
+      const r = await fetch('/v1/api-keys');
+      if (!r.ok) {
+        list.innerHTML = '<div class="py-3 text-xs text-[#6B7B8A]">API-Keys nur für Admins sichtbar.</div>';
+        return;
+      }
+      const data = await r.json();
+      const keys = data.keys || [];
+      if (!keys.length) {
+        list.innerHTML = '<div class="py-3 text-xs text-[#6B7B8A]">Noch keine zusätzlichen Scoped API-Keys angelegt.</div>';
+        return;
+      }
+      list.innerHTML = keys.map(k => {
+        const revoked = Boolean(k.revoked_at);
+        const expText = k.expires_at ? `Läuft ab: ${new Date(k.expires_at * 1000).toLocaleDateString('de-DE')}` : 'Kein Ablauf';
+        const usedText = k.last_used_at ? `Zuletzt genutzt: ${new Date(k.last_used_at * 1000).toLocaleString('de-DE')}` : 'Noch ungenutzt';
+        return `<div class="py-3 flex flex-wrap items-center justify-between gap-2 ${revoked ? 'opacity-50' : ''}">
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-semibold text-[#1A2229]">${esc(k.name)}</span>
+              <code class="mono text-[10px] px-1.5 py-0.5 rounded bg-[#F2F5F8] border border-[#DCE4EC] text-[#475569]">${esc(k.key_prefix)}…</code>
+              ${revoked ? '<span class="mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#FCEEEB] text-[#B43C2F]">WIDERRUFEN</span>' : ''}
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px] text-[#6B7B8A]">
+              ${(k.scopes || []).map(s => `<span class="mono px-1.5 py-0.2 rounded ${s === 'admin:config' ? 'bg-[#FEF5E7] text-[#B45309] border border-[#F2CE9B]' : 'bg-[#F5F8FA] text-[#475569] border border-[#DCE4EC]'}">${esc(s)}</span>`).join('')}
+              <span>· ${expText} · ${usedText}</span>
+            </div>
+          </div>
+          ${!revoked ? `<button type="button" onclick="revokeApiKeyUi('${k.id}')" class="px-2.5 py-1 rounded-lg border border-[#EEBCB5] bg-white hover:bg-[#FCEEEB] text-[#B43C2F] text-[11px] font-medium">Widerrufen</button>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    async function createApiKeyUi() {
+      const name = (document.getElementById('apikey-name')?.value || '').trim();
+      if (!name) return showToast('Bitte einen Namen für den API-Key eingeben.', 'err');
+      const scopes = Array.from(document.querySelectorAll('.apikey-scope:checked')).map(el => el.value);
+      if (!scopes.length) return showToast('Bitte mindestens einen Scope auswählen.', 'err');
+      const expVal = document.getElementById('apikey-exp').value;
+      const r = await fetch('/v1/api-keys', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          scopes,
+          expires_in_days: expVal ? Number(expVal) : null,
+          actor: activeApproverEmail
+        })
+      });
+      const data = await r.json();
+      if (!r.ok) return showToast(data.detail || 'Fehler beim Erzeugen', 'err');
+      document.getElementById('apikey-name').value = '';
+      document.getElementById('new-apikey-secret').textContent = data.secret_key;
+      document.getElementById('new-apikey-reveal').classList.remove('hidden');
+      showToast(`API-Key „${data.name}“ erzeugt (SHA-256 gehasht).`);
+      loadApiKeys();
+    }
+
+    function copyNewApiKey() {
+      navigator.clipboard.writeText(document.getElementById('new-apikey-secret').textContent);
+      showToast('API-Key in die Zwischenablage kopiert.');
+    }
+
+    async function revokeApiKeyUi(keyId) {
+      const r = await fetch(`/v1/api-keys/${keyId}?actor=${encodeURIComponent(activeApproverEmail)}`, { method: 'DELETE' });
+      if (r.ok) {
+        showToast('API-Key sofort widerrufen & im Audit-Ledger signiert.', 'warn');
+        loadApiKeys();
+      }
+    }
+
+    let currentSpamEnabled = true;
+
+    async function loadSpamSettings() {
+      const r = await fetch('/v1/spam/settings');
+      if (!r.ok) return;
+      const data = await r.json();
+      const s = data.settings || {};
+      currentSpamEnabled = Boolean(s.enabled);
+      const btn = document.getElementById('spam-enabled-btn');
+      if (btn) {
+        btn.textContent = currentSpamEnabled ? 'AN' : 'AUS';
+        btn.className = 'mono text-[10px] font-bold px-2.5 py-1 rounded-lg border ' +
+          (currentSpamEnabled ? 'bg-[#2B6B4F] text-white border-[#2B6B4F]' : 'bg-white text-[#6B7B8A] border-[#CBD5E1]');
+      }
+      document.getElementById('spam-max-min').value = s.max_per_minute_per_source ?? 30;
+      document.getElementById('spam-max-hr').value = s.max_per_hour_per_project ?? 300;
+      document.getElementById('spam-max-pend').value = s.max_pending_per_project ?? 100;
+      document.getElementById('spam-dedupe').value = s.dedupe_window_seconds ?? 30;
+      const badge = document.getElementById('spam-blocked-badge');
+      if (badge) {
+        const cnt = Number(data.blocked_total || 0);
+        badge.textContent = `${cnt} geblockt`;
+        badge.className = 'mono text-[10px] px-2 py-0.5 rounded-full border tabular ' +
+          (cnt > 0 ? 'bg-[#FCEEEB] border-[#EEBCB5] text-[#B43C2F] font-bold' : 'bg-[#F2F5F8] border-[#DCE4EC] text-[#475569]');
+      }
+      const recent = data.recent_blocks || [];
+      const recentBox = document.getElementById('spam-recent-box');
+      if (recentBox) {
+        recentBox.innerHTML = recent.length
+          ? `<span class="text-[#8F281D] font-medium">Letzter Block:</span> ${esc(recent[0].reason)}`
+          : 'Kein Loop oder Spam-Limit ausgelöst.';
+      }
+    }
+
+    async function toggleSpamEnabled() {
+      currentSpamEnabled = !currentSpamEnabled;
+      await saveSpamSettings();
+    }
+
+    async function saveSpamSettings() {
+      const r = await fetch('/v1/spam/settings', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: currentSpamEnabled,
+          max_per_minute_per_source: Number(document.getElementById('spam-max-min').value || 0),
+          max_per_hour_per_project: Number(document.getElementById('spam-max-hr').value || 0),
+          max_pending_per_project: Number(document.getElementById('spam-max-pend').value || 0),
+          dedupe_window_seconds: Number(document.getElementById('spam-dedupe').value || 0),
+          actor: activeApproverEmail
+        })
+      });
+      if (r.ok) {
+        showToast(`Spam- & Loop-Schutz gespeichert (${currentSpamEnabled ? 'AKTIV' : 'AUS'}, Ed25519 signiert).`);
+        loadSpamSettings();
+      } else {
+        const d = await r.json();
+        showToast(d.detail || 'Speichern fehlgeschlagen', 'err');
+      }
+    }
+
+    async function loadPolicy() {
+      loadMcpSettings();
+      loadSpamSettings();
+      loadPolicyYaml();
+      loadApiKeys();
+      const r = await fetch('/v1/policy');
+      const data = await r.json();
+      document.getElementById('thresholds-box').innerHTML = Object.entries(data.thresholds).map(([k, v]) => `
+        <div class="flex items-center justify-between gap-3 bg-[#F5F8FA] border border-[#DCE4EC] rounded-lg p-3">
+          <span class="mono text-xs font-medium text-[#1A2229]">${esc(k)}</span>
+          <div class="flex items-center gap-2">
+            <input id="thr-${esc(k)}" type="number" value="${v}" class="w-24 bg-white border border-[#C5D1DC] rounded px-2 py-1 text-xs text-right mono tabular" />
+            <button onclick="saveThreshold('${esc(k)}')" class="px-2.5 py-1 rounded bg-[#1A2229] text-white text-xs font-medium">Speichern</button>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('jit-box').innerHTML = data.jit_grants.length
+        ? data.jit_grants.map(g => `<div class="flex items-center justify-between bg-[#FEF5E7] border border-[#F2CE9B] rounded-lg px-3 py-2">
+            <span><strong class="mono text-[#92400E]">${esc(g.action)}</strong> · bis ${new Date(g.expires_at * 1000).toLocaleTimeString('de-DE')}</span>
+            <button onclick="revokeJit('${g.id}')" class="text-[#B43C2F] font-medium hover:underline">Widerrufen</button>
+          </div>`).join('')
+        : '<span>Keine aktiven JIT-Pässe.</span>';
+
+      document.getElementById('learned-box').innerHTML = data.learned_rules.length
+        ? data.learned_rules.map(l => `<div class="flex items-center justify-between bg-[#EBF5F0] border border-[#B8DEC9] rounded-lg px-3 py-2">
+            <span><strong class="mono text-[#2B6B4F]">${esc(l.action)}</strong> · ${esc(l.match_field)}=${esc(l.match_value)} (≤ ${fmtEur(l.max_amount_eur)})</span>
+            <button onclick="deleteLearned('${l.id}')" class="text-[#B43C2F] font-medium hover:underline">Löschen</button>
+          </div>`).join('')
+        : '<span>Noch keine gelernten Regeln.</span>';
+
+      document.getElementById('rules-box').innerHTML = data.rules.map(rule => {
+        const isShadow = rule.effective_mode === 'shadow';
+        const reqCount = Number(rule.effective_required_approvals || 1);
+        return `<div class="flex flex-wrap items-center justify-between gap-3 bg-[#F5F8FA] border border-[#DCE4EC] rounded-lg px-3.5 py-2.5 text-xs">
+          <div class="min-w-0 flex-1">
+            <span class="mono font-semibold text-[#1A2229]">${esc(rule.action)}</span>
+            <span class="ml-2 mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-[#CFD8E2]">${esc(rule.effect)}</span>
+            ${rule.multi_approval_when ? `<span class="ml-2 mono text-[10px] px-1.5 py-0.5 rounded bg-[#FEF5E7] text-[#B45309] border border-[#F2CE9B]">Quorum bei ${esc(rule.multi_approval_when)}</span>` : ''}
+            <p class="text-[11px] text-[#5C6B78] mt-0.5">${esc(rule.description || '')}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            ${rule.effect === 'require_approval' ? `
+              <div class="flex items-center gap-1 bg-white border border-[#CFD8E2] rounded-md px-2 py-1">
+                <span class="text-[10px] text-[#6B7B8A]">Freigaben:</span>
+                ${[1, 2, 3].map(n => `<button onclick="setRuleApprovals('${esc(rule.id)}', ${n})" class="mono text-[10px] font-bold w-5 h-5 rounded ${reqCount === n ? 'bg-[#1A2229] text-white' : 'text-[#5C6B78] hover:bg-[#EDF1F5]'}">${n}</button>`).join('')}
+              </div>
+              <div class="flex items-center gap-1 bg-white border border-[#CFD8E2] rounded-md px-2 py-1">
+                <span class="text-[10px] text-[#6B7B8A]">Timeout:</span>
+                <select id="to-min-${esc(rule.id)}" onchange="saveRuleTimeout('${esc(rule.id)}')" class="mono text-[10px] bg-transparent text-[#1A2229] font-semibold focus:outline-none">
+                  ${[[15,'15 Min.'],[60,'1 Std.'],[240,'4 Std.'],[1440,'24 Std.'],[10080,'7 Tage']].map(([m, lbl]) => `<option value="${m}" ${Number(rule.effective_expires_in_minutes || 1440) === m ? 'selected' : ''}>${lbl}</option>`).join('')}
+                </select>
+                <select id="to-act-${esc(rule.id)}" onchange="saveRuleTimeout('${esc(rule.id)}')" class="mono text-[10px] bg-transparent font-semibold focus:outline-none ${(rule.effective_on_expire || 'deny') === 'approve' ? 'text-[#2B6B4F]' : 'text-[#B43C2F]'}">
+                  <option value="deny" ${(rule.effective_on_expire || 'deny') === 'deny' ? 'selected' : ''}>Auto-Decline</option>
+                  <option value="approve" ${(rule.effective_on_expire || 'deny') === 'approve' ? 'selected' : ''}>Auto-Approve</option>
+                </select>
+              </div>
+            ` : ''}
+            <button onclick="toggleRuleMode('${esc(rule.id)}', '${isShadow ? 'enforce' : 'shadow'}')" class="px-3 py-1 rounded-md text-xs font-semibold border ${isShadow ? 'bg-[#FEF5E7] text-[#B45309] border-[#F2CE9B]' : 'bg-[#EBF5F0] text-[#2B6B4F] border-[#B8DEC9]'}">
+              ${isShadow ? 'Shadow → Enforce' : 'Enforced → Shadow'}
+            </button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    async function saveThreshold(key) {
+      const val = Number(document.getElementById('thr-' + key).value);
+      const r = await fetch(`/v1/policy/thresholds/${encodeURIComponent(key)}`, {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ value: val, actor: activeApproverEmail })
+      });
+      if (r.ok) showToast(`Threshold '${key}' auf ${val} gespeichert.`);
+    }
+    async function toggleRuleMode(ruleId, mode) {
+      const r = await fetch(`/v1/policy/rules/${encodeURIComponent(ruleId)}/mode`, {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ mode, actor: activeApproverEmail })
+      });
+      if (r.ok) { showToast(`Regel auf '${mode}' umgestellt.`); loadPolicy(); }
+    }
+    async function setRuleApprovals(ruleId, count) {
+      const r = await fetch(`/v1/policy/rules/${encodeURIComponent(ruleId)}/approvals`, {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ required_approvals: count, actor: activeApproverEmail })
+      });
+      if (r.ok) { showToast(`Quorum für '${ruleId}' auf ${count} Freigabe(n) gesetzt.`); loadPolicy(); }
+    }
+    async function saveRuleTimeout(ruleId) {
+      const mins = Number(document.getElementById('to-min-' + ruleId)?.value || 1440);
+      const act = document.getElementById('to-act-' + ruleId)?.value || 'deny';
+      const r = await fetch(`/v1/policy/rules/${encodeURIComponent(ruleId)}/timeout`, {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ expires_in_minutes: mins, on_expire: act, actor: activeApproverEmail })
+      });
+      if (r.ok) {
+        showToast(`Timeout-Regel gespeichert: ${act === 'approve' ? 'Auto-Approve' : 'Auto-Decline'} nach ${mins >= 1440 ? (mins/1440)+'d' : mins >= 60 ? (mins/60)+'h' : mins+'m'}.`);
+        loadPolicy();
+      }
+    }
+    async function revokeJit(id) { await fetch(`/v1/jit-grants/${id}`, { method: 'DELETE' }); loadPolicy(); }
+    async function deleteLearned(id) { await fetch(`/v1/learned-rules/${id}`, { method: 'DELETE' }); loadPolicy(); }
+    async function triggerDemo(key) {
+      const r = await fetch(`/v1/demo/trigger/${key}`, { method: 'POST' });
+      if (r.ok) { await loadProjects(); openInbox('all'); showToast('Demo-Szenarien in alle Projekt-Queues geladen.'); }
+    }
+
+    // Keyboard J/K Inbox Navigation (Superhuman style!)
+    window.addEventListener('keydown', (e) => {
+      if (currentView !== 'inbox') return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) return;
+      if (!currentItems.length) return;
+      const idx = currentItems.findIndex(i => i.id === selectedId);
+      if (e.key === 'j') {
+        const next = currentItems[Math.min(currentItems.length - 1, idx + 1)];
+        if (next) selectItem(next.id);
+      } else if (e.key === 'k') {
+        const prev = currentItems[Math.max(0, idx - 1)];
+        if (prev) selectItem(prev.id);
+      }
+    });
+
+    function hydrateStaticIcons() {
+      document.querySelectorAll('[data-icon]').forEach(el => {
+        el.innerHTML = hgIcon(el.dataset.icon, el.dataset.size || 'w-4 h-4');
+      });
+    }
+
+    (async () => {
+      hydrateStaticIcons();
+      await loadProjects();
+      await loadMembers();
+      await loadApprovals();
+    })();
+  </script>
+</body>
+</html>
