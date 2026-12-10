@@ -14,7 +14,7 @@ jobs:
     name: Python Backend & Smoke Test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v5
         with:
@@ -60,7 +60,7 @@ jobs:
       run:
         working-directory: sdk/typescript
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -71,7 +71,7 @@ jobs:
     name: Docker Image Build & Trivy Scan
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build local Docker image
         run: docker build -t calmgate:ci-test .
       - name: Run Trivy vulnerability scanner (CRITICAL/HIGH)
